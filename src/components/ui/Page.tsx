@@ -44,7 +44,7 @@ export function Card({ title, children }: { title: string; children: ReactNode }
 
 const styles = StyleSheet.create({
   page: { flex: 1, backgroundColor: colors.background },
-  content: { padding: spacing.xl, gap: spacing.lg },
+  content: { padding: spacing.xl, paddingBottom: 110, gap: spacing.lg },
   title: { fontFamily: font.bold, fontSize: 28 },
   heading: { fontFamily: font.bold, fontSize: 18 },
   card: {

@@ -1,10 +1,14 @@
+import ChevronLeft from 'lucide-react-native/icons/chevron-left';
+import ChevronRight from 'lucide-react-native/icons/chevron-right';
 import { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
-import { BarChart } from 'react-native-gifted-charts';
+import { BarChart, PieChart } from 'react-native-gifted-charts';
 import { Card, Page } from '../../src/components/ui/Page';
 import { Copy } from '../../src/components/ui/ui';
 import { buildPeriodReport, enumerateDates, type PeriodKind } from '../../src/features/budgets/budget-calc';
+import { buildMonthGrid, shiftYearMonth } from '../../src/features/budgets/calendar-utils';
 import { useFinanceStore } from '../../src/stores/finance';
+import { usePreferences } from '../../src/stores/preferences';
 import { colors, font, radius, spacing } from '../../src/theme/tokens';
 import { formatIDR, localDateInJakarta } from '../../src/utils/money';
 
@@ -14,10 +18,15 @@ const periods: { key: PeriodKind; label: string }[] = [
   { key: 'monthly', label: 'Bulanan' },
 ];
 
+const weekDays = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'];
+
 export default function Statistics() {
   const { budgets, transactions, categories } = useFinanceStore();
+  const dark = usePreferences((s) => s.theme === 'dark');
   const [period, setPeriod] = useState<PeriodKind>('monthly');
   const today = localDateInJakarta();
+  const [calendarMonth, setCalendarMonth] = useState(() => today.slice(0, 7));
+  const [selectedDate, setSelectedDate] = useState(today);
 
   const categoryMap = useMemo(
     () => new Map(categories.map((cat) => [cat.id, cat])),
@@ -43,6 +52,31 @@ export default function Statistics() {
     }));
   }, [report.start, report.end, transactions, today]);
 
+  const pieData = useMemo(
+    () =>
+      report.categoryBreakdown.map((item) => ({
+        value: item.amount,
+        color: categoryMap.get(item.categoryId)?.color ?? colors.primary,
+        text: `${item.percentage}%`,
+      })),
+    [report.categoryBreakdown, categoryMap],
+  );
+
+  const monthCells = useMemo(
+    () => buildMonthGrid(calendarMonth, transactions, budgets),
+    [calendarMonth, transactions, budgets],
+  );
+
+  const selectedDayTxs = useMemo(
+    () => transactions.filter((tx) => !tx.deleted_at && tx.type === 'expense' && tx.local_date === selectedDate),
+    [transactions, selectedDate],
+  );
+  const selectedDayTotal = selectedDayTxs.reduce((acc, tx) => acc + tx.amount, 0);
+
+  const cardSurface = dark ? { backgroundColor: '#1E293B', borderColor: '#334155' } : null;
+  const mutedText = dark ? '#94A3B8' : colors.muted;
+  const inkText = dark ? colors.white : colors.ink;
+
   return (
     <Page title="Statistik" subtitle={`${report.start} s/d ${report.end}`}>
       <View style={styles.periodRow}>
@@ -54,41 +88,43 @@ export default function Statistics() {
               accessibilityRole="button"
               accessibilityState={{ selected: active }}
               onPress={() => setPeriod(item.key)}
-              style={[styles.periodChip, active && styles.periodChipActive]}
+              style={[styles.periodChip, cardSurface, active && styles.periodChipActive]}
             >
-              <Copy style={[styles.periodText, active && styles.periodTextActive]}>{item.label}</Copy>
+              <Copy style={[styles.periodText, dark && { color: colors.white }, active && styles.periodTextActive]}>
+                {item.label}
+              </Copy>
             </Pressable>
           );
         })}
       </View>
 
       <View style={styles.grid}>
-        <View style={styles.metricCard}>
-          <Copy style={styles.metricLabel}>Total pengeluaran</Copy>
-          <Copy style={styles.metricValue}>{formatIDR(report.total)}</Copy>
+        <View style={[styles.metricCard, cardSurface]}>
+          <Copy style={[styles.metricLabel, { color: mutedText }]}>Total pengeluaran</Copy>
+          <Copy style={[styles.metricValue, { color: inkText }]}>{formatIDR(report.total)}</Copy>
         </View>
-        <View style={styles.metricCard}>
-          <Copy style={styles.metricLabel}>Rata-rata harian</Copy>
-          <Copy style={styles.metricValue}>{formatIDR(report.dailyAverage)}</Copy>
+        <View style={[styles.metricCard, cardSurface]}>
+          <Copy style={[styles.metricLabel, { color: mutedText }]}>Rata-rata harian</Copy>
+          <Copy style={[styles.metricValue, { color: inkText }]}>{formatIDR(report.dailyAverage)}</Copy>
         </View>
-        <View style={styles.metricCard}>
-          <Copy style={styles.metricLabel}>Hari tertinggi</Copy>
-          <Copy style={styles.metricValue}>
+        <View style={[styles.metricCard, cardSurface]}>
+          <Copy style={[styles.metricLabel, { color: mutedText }]}>Hari tertinggi</Copy>
+          <Copy style={[styles.metricValue, { color: inkText }]}>
             {report.highestDay ? formatIDR(report.highestDay.amount) : '–'}
           </Copy>
           {report.highestDay ? (
-            <Copy style={styles.metricSub}>{report.highestDay.date}</Copy>
+            <Copy style={[styles.metricSub, { color: mutedText }]}>{report.highestDay.date}</Copy>
           ) : null}
         </View>
-        <View style={styles.metricCard}>
-          <Copy style={styles.metricLabel}>Hari lewat batas</Copy>
-          <Copy style={styles.metricValue}>{report.daysOverBudget} hari</Copy>
+        <View style={[styles.metricCard, cardSurface]}>
+          <Copy style={[styles.metricLabel, { color: mutedText }]}>Hari lewat batas</Copy>
+          <Copy style={[styles.metricValue, { color: inkText }]}>{report.daysOverBudget} hari</Copy>
         </View>
       </View>
 
       {report.total > 0 && (
         <Card title="Grafik aktivitas (ribu Rp)">
-          <View accessible accessibilityLabel={`Grafik pengeluaran ${report.start} sampai ${report.end}`}>
+          <View accessible accessibilityLabel={`Grafik batang pengeluaran ${report.start} sampai ${report.end}`}>
             <BarChart
               data={barData}
               barWidth={22}
@@ -97,9 +133,9 @@ export default function Statistics() {
               noOfSections={3}
               yAxisThickness={0}
               xAxisThickness={1}
-              xAxisColor="#CBD5E1"
-              yAxisTextStyle={{ color: colors.muted, fontSize: 11 }}
-              xAxisLabelTextStyle={{ color: colors.muted, fontSize: 11 }}
+              xAxisColor={dark ? '#475569' : '#CBD5E1'}
+              yAxisTextStyle={{ color: mutedText, fontSize: 11 }}
+              xAxisLabelTextStyle={{ color: mutedText, fontSize: 11 }}
               isAnimated
             />
           </View>
@@ -108,9 +144,30 @@ export default function Statistics() {
 
       <Card title="Rincian per kategori">
         {!report.categoryBreakdown.length ? (
-          <Copy style={{ color: colors.muted }}>Belum ada data pengeluaran pada periode ini.</Copy>
+          <Copy style={{ color: mutedText }}>Belum ada data pengeluaran pada periode ini.</Copy>
         ) : (
           <View style={styles.catList}>
+            <View
+              style={styles.donutWrap}
+              accessible
+              accessibilityLabel={`Grafik donat proporsi kategori periode ${period}`}
+            >
+              <PieChart
+                data={pieData}
+                donut
+                radius={74}
+                innerRadius={46}
+                innerCircleColor={dark ? '#1E293B' : colors.white}
+                centerLabelComponent={() => (
+                  <View style={{ alignItems: 'center' }}>
+                    <Copy style={{ fontSize: 11, color: mutedText }}>Total</Copy>
+                    <Copy style={{ fontSize: 12, fontFamily: font.bold, color: inkText }}>
+                      {formatIDR(report.total)}
+                    </Copy>
+                  </View>
+                )}
+              />
+            </View>
             {report.categoryBreakdown.map((item) => {
               const cat = categoryMap.get(item.categoryId);
               const barColor = cat?.color ?? colors.primary;
@@ -119,13 +176,13 @@ export default function Statistics() {
                   <View style={styles.catTop}>
                     <View style={styles.catNameRow}>
                       <View style={[styles.dot, { backgroundColor: barColor }]} />
-                      <Copy style={styles.catName}>{cat?.name ?? 'Lainnya'}</Copy>
+                      <Copy style={[styles.catName, { color: inkText }]}>{cat?.name ?? 'Lainnya'}</Copy>
                     </View>
-                    <Copy style={styles.catAmount}>
+                    <Copy style={[styles.catAmount, { color: inkText }]}>
                       {formatIDR(item.amount)} ({item.percentage}%)
                     </Copy>
                   </View>
-                  <View style={styles.track}>
+                  <View style={[styles.track, dark && { backgroundColor: '#334155' }]}>
                     <View style={[styles.fill, { width: `${item.percentage}%`, backgroundColor: barColor }]} />
                   </View>
                 </View>
@@ -133,6 +190,90 @@ export default function Statistics() {
             })}
           </View>
         )}
+      </Card>
+
+      <Card title="Kalender pengeluaran">
+        <View style={styles.calHeader}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Bulan sebelumnya"
+            onPress={() => setCalendarMonth((m) => shiftYearMonth(m, -1))}
+            style={styles.calNavBtn}
+          >
+            <ChevronLeft size={20} color={inkText} />
+          </Pressable>
+          <Copy style={[styles.calMonthTitle, { color: inkText }]}>{calendarMonth}</Copy>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Bulan berikutnya"
+            onPress={() => setCalendarMonth((m) => shiftYearMonth(m, 1))}
+            style={styles.calNavBtn}
+          >
+            <ChevronRight size={20} color={inkText} />
+          </Pressable>
+        </View>
+
+        <View style={styles.weekHeader}>
+          {weekDays.map((d) => (
+            <Copy key={d} style={[styles.weekDayText, { color: mutedText }]}>
+              {d}
+            </Copy>
+          ))}
+        </View>
+
+        <View style={styles.calGrid}>
+          {monthCells.map((cell, idx) => {
+            if (!cell) return <View key={`empty-${idx}`} style={styles.calCell} />;
+            const isSelected = cell.date === selectedDate;
+            const hasSpend = cell.spent > 0;
+            return (
+              <Pressable
+                key={cell.date}
+                accessibilityRole="button"
+                accessibilityLabel={`${cell.date}, pengeluaran ${formatIDR(cell.spent)}`}
+                onPress={() => setSelectedDate(cell.date)}
+                style={[
+                  styles.calCell,
+                  isSelected && { backgroundColor: colors.primary, borderRadius: radius.sm },
+                ]}
+              >
+                <Copy style={[styles.calDayNum, { color: isSelected ? colors.white : inkText }]}>
+                  {cell.day}
+                </Copy>
+                {hasSpend ? (
+                  <View
+                    style={[
+                      styles.calDot,
+                      {
+                        backgroundColor: cell.overBudget
+                          ? colors.danger
+                          : isSelected
+                            ? colors.mint
+                            : colors.secondary,
+                      },
+                    ]}
+                  />
+                ) : null}
+              </Pressable>
+            );
+          })}
+        </View>
+
+        <View style={[styles.daySummary, dark && { borderTopColor: '#334155' }]}>
+          <Copy style={[styles.daySummaryTitle, { color: inkText }]}>
+            {selectedDate} · {formatIDR(selectedDayTotal)}
+          </Copy>
+          {!selectedDayTxs.length ? (
+            <Copy style={{ color: mutedText, fontSize: 13 }}>Tidak ada pengeluaran pada tanggal ini.</Copy>
+          ) : (
+            selectedDayTxs.map((tx) => (
+              <Copy key={tx.id} style={{ color: mutedText, fontSize: 13 }}>
+                • {categoryMap.get(tx.category_id)?.name ?? 'Lainnya'}: {formatIDR(tx.amount)}
+                {tx.note ? ` (${tx.note})` : ''}
+              </Copy>
+            ))
+          )}
+        </View>
       </Card>
     </Page>
   );
@@ -163,10 +304,11 @@ const styles = StyleSheet.create({
     borderColor: '#E2E8F0',
     gap: spacing.xs,
   },
-  metricLabel: { color: colors.muted, fontSize: 12, fontFamily: font.semibold },
-  metricValue: { color: colors.ink, fontSize: 17, fontFamily: font.bold },
-  metricSub: { color: colors.muted, fontSize: 11 },
+  metricLabel: { fontSize: 12, fontFamily: font.semibold },
+  metricValue: { fontSize: 17, fontFamily: font.bold },
+  metricSub: { fontSize: 11 },
   catList: { gap: spacing.md },
+  donutWrap: { alignItems: 'center', paddingVertical: spacing.sm },
   catRow: { gap: spacing.xs },
   catTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: spacing.sm },
   catNameRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
@@ -175,4 +317,15 @@ const styles = StyleSheet.create({
   catAmount: { fontFamily: font.bold, fontSize: 14 },
   track: { height: 8, borderRadius: 4, backgroundColor: '#E2E8F0', overflow: 'hidden' },
   fill: { height: 8, borderRadius: 4 },
+  calHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  calNavBtn: { width: 38, height: 38, alignItems: 'center', justifyContent: 'center' },
+  calMonthTitle: { fontFamily: font.bold, fontSize: 16 },
+  weekHeader: { flexDirection: 'row', marginTop: spacing.xs },
+  weekDayText: { width: '14.28%', textAlign: 'center', fontSize: 12, fontFamily: font.semibold },
+  calGrid: { flexDirection: 'row', flexWrap: 'wrap' },
+  calCell: { width: '14.28%', height: 42, alignItems: 'center', justifyContent: 'center', gap: 3 },
+  calDayNum: { fontSize: 13, fontFamily: font.semibold },
+  calDot: { width: 6, height: 6, borderRadius: 3 },
+  daySummary: { paddingTop: spacing.sm, borderTopWidth: 1, borderTopColor: '#E2E8F0', gap: 4 },
+  daySummaryTitle: { fontFamily: font.bold, fontSize: 14 },
 });

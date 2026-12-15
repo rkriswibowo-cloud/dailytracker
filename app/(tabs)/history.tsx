@@ -8,11 +8,13 @@ import { Card, Page } from '../../src/components/ui/Page';
 import { Button, Copy } from '../../src/components/ui/ui';
 import type { TransactionRecord } from '../../src/features/transactions/calculations';
 import { useFinanceStore } from '../../src/stores/finance';
+import { usePreferences } from '../../src/stores/preferences';
 import { colors, font, radius, spacing } from '../../src/theme/tokens';
 import { formatIDR } from '../../src/utils/money';
 
 export default function History() {
   const { transactions, categories, openAddSheet, openEditSheet, removeExpense } = useFinanceStore();
+  const dark = usePreferences((s) => s.theme === 'dark');
   const [query, setQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState<string>('all');
   const [deleting, setDeleting] = useState<TransactionRecord | null>(null);
@@ -57,17 +59,21 @@ export default function History() {
     }
   }
 
+  const surfaceDark = dark ? { backgroundColor: '#1E293B', borderColor: '#334155' } : null;
+  const inkText = dark ? colors.white : colors.ink;
+  const mutedText = dark ? '#94A3B8' : colors.muted;
+
   return (
     <Page title="Riwayat" subtitle="Ketuk transaksi untuk mengubah">
-      <View style={styles.searchShell}>
-        <Search size={18} color={colors.muted} />
+      <View style={[styles.searchShell, surfaceDark]}>
+        <Search size={18} color={mutedText} />
         <TextInput
           accessibilityLabel="Cari transaksi"
           placeholder="Cari catatan, kategori, atau tanggal…"
-          placeholderTextColor={colors.muted}
+          placeholderTextColor={mutedText}
           value={query}
           onChangeText={setQuery}
-          style={styles.searchInput}
+          style={[styles.searchInput, { color: inkText }]}
         />
       </View>
 
@@ -75,9 +81,11 @@ export default function History() {
         <Pressable
           accessibilityRole="button"
           onPress={() => setSelectedCategory('all')}
-          style={[styles.chip, selectedCategory === 'all' && styles.chipActive]}
+          style={[styles.chip, surfaceDark, selectedCategory === 'all' && styles.chipActive]}
         >
-          <Copy style={[styles.chipText, selectedCategory === 'all' && styles.chipTextActive]}>Semua</Copy>
+          <Copy style={[styles.chipText, { color: inkText }, selectedCategory === 'all' && styles.chipTextActive]}>
+            Semua
+          </Copy>
         </Pressable>
         {categories
           .filter((c) => !c.archived)
@@ -88,9 +96,11 @@ export default function History() {
                 key={cat.id}
                 accessibilityRole="button"
                 onPress={() => setSelectedCategory(cat.id)}
-                style={[styles.chip, active && styles.chipActive]}
+                style={[styles.chip, surfaceDark, active && styles.chipActive]}
               >
-                <Copy style={[styles.chipText, active && styles.chipTextActive]}>{cat.name}</Copy>
+                <Copy style={[styles.chipText, { color: inkText }, active && styles.chipTextActive]}>
+                  {cat.name}
+                </Copy>
               </Pressable>
             );
           })}
@@ -99,7 +109,7 @@ export default function History() {
       {!grouped.length ? (
         <Card title="Transaksi">
           <View style={{ gap: spacing.md }}>
-            <Copy style={{ color: colors.muted }}>
+            <Copy style={{ color: mutedText }}>
               {transactions.length ? 'Tidak ada transaksi yang cocok dengan filter.' : 'Belum ada transaksi.'}
             </Copy>
             {!transactions.length && <Button label="Tambah pengeluaran" onPress={openAddSheet} />}
@@ -114,18 +124,18 @@ export default function History() {
                 {list.map((tx) => {
                   const cat = categoryMap.get(tx.category_id);
                   return (
-                    <View key={tx.id} style={styles.row}>
+                    <View key={tx.id} style={[styles.row, dark && { borderBottomColor: '#334155' }]}>
                       <Pressable accessibilityRole="button" onPress={() => openEditSheet(tx)} style={styles.rowMain}>
-                        <View style={[styles.dot, { backgroundColor: cat?.color ?? colors.muted }]} />
+                        <View style={[styles.dot, { backgroundColor: cat?.color ?? mutedText }]} />
                         <View style={styles.rowMeta}>
-                          <Copy style={styles.rowCat}>{cat?.name ?? 'Lainnya'}</Copy>
+                          <Copy style={[styles.rowCat, { color: inkText }]}>{cat?.name ?? 'Lainnya'}</Copy>
                           {tx.note ? (
-                            <Copy style={styles.rowNote} numberOfLines={1}>
+                            <Copy style={[styles.rowNote, { color: mutedText }]} numberOfLines={1}>
                               {tx.note}
                             </Copy>
                           ) : null}
                         </View>
-                        <Copy style={styles.rowAmount}>{formatIDR(tx.amount)}</Copy>
+                        <Copy style={[styles.rowAmount, { color: inkText }]}>{formatIDR(tx.amount)}</Copy>
                       </Pressable>
                       <Pressable
                         accessibilityRole="button"

@@ -1,14 +1,17 @@
+import * as ImagePicker from 'expo-image-picker';
 import { deleteUser, updateProfile as updateFirebaseProfile } from 'firebase/auth';
+import BadgeCheck from 'lucide-react-native/icons/badge-check';
 import ChevronDown from 'lucide-react-native/icons/chevron-down';
 import ChevronRight from 'lucide-react-native/icons/chevron-right';
 import Cloud from 'lucide-react-native/icons/cloud';
 import LogOut from 'lucide-react-native/icons/log-out';
+import Moon from 'lucide-react-native/icons/moon';
 import Shield from 'lucide-react-native/icons/shield';
+import Sun from 'lucide-react-native/icons/sun';
 import Trash2 from 'lucide-react-native/icons/trash-2';
-import UserIcon from 'lucide-react-native/icons/user';
 import Wallet from 'lucide-react-native/icons/wallet';
-import { useRef, useState, type ReactNode } from 'react';
-import { AccessibilityInfo, Pressable, ScrollView, StyleSheet, TextInput, View, type ViewInstance } from 'react-native';
+import { useMemo, useRef, useState, type ReactNode } from 'react';
+import { AccessibilityInfo, Image, Pressable, ScrollView, StyleSheet, TextInput, View, type ViewInstance } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { AppAlert } from '../../src/components/ui/AppAlert';
 import { notify } from '../../src/components/ui/AppToast';
@@ -18,12 +21,13 @@ import { authMessage, logout } from '../../src/features/auth/actions';
 import { saveAppPin } from '../../src/features/auth/AppLockGate';
 import { useSession } from '../../src/features/auth/session';
 import { monthRange, periodDateRange } from '../../src/features/budgets/budget-calc';
+import { toggleDailyReminder } from '../../src/services/notifications';
 import { useFinanceStore } from '../../src/stores/finance';
 import { usePreferences } from '../../src/stores/preferences';
 import { colors, font, radius, spacing } from '../../src/theme/tokens';
 import { formatIDR, localDateInJakarta, parsePositiveIDR } from '../../src/utils/money';
 
-type SectionKey = 'profile' | 'sync' | 'budget' | 'security';
+type SectionKey = 'sync' | 'budget' | 'security';
 
 function SettingsRow({
   icon,
@@ -81,7 +85,7 @@ function SettingsRow({
 }
 
 export default function Settings() {
-  const { user } = useSession();
+  const { user, verified } = useSession();
   const {
     budgets,
     saveBudget,
@@ -94,11 +98,21 @@ export default function Settings() {
     conflicts,
     resolveConflict,
   } = useFinanceStore();
-  const { theme, setTheme, appLockEnabled, setAppLockEnabled } = usePreferences();
+  const {
+    theme,
+    setTheme,
+    appLockEnabled,
+    setAppLockEnabled,
+    dailyReminderEnabled,
+    setDailyReminderEnabled,
+    loginWallpaperUri,
+    setLoginWallpaperUri,
+  } = usePreferences();
   const dark = theme === 'dark';
   const today = localDateInJakarta();
 
   const [openSection, setOpenSection] = useState<SectionKey | null>(null);
+  const [editingProfile, setEditingProfile] = useState(false);
   const [displayName, setDisplayName] = useState(user?.displayName ?? '');
   const [defaultAmount, setDefaultAmount] = useState('');
   const [defaultEffectiveDate, setDefaultEffectiveDate] = useState(today);
@@ -114,6 +128,13 @@ export default function Settings() {
   const [busy, setBusy] = useState(false);
   const running = useRef(false);
   const trigger = useRef<ViewInstance>(null);
+
+  const initials = useMemo(() => {
+    const src = (user?.displayName || user?.email || 'DS').trim();
+    const parts = src.split(/\s+/);
+    if (parts.length >= 2) return (parts[0][0] + parts[1][0]).toUpperCase();
+    return src.slice(0, 2).toUpperCase();
+  }, [user]);
 
   const toggle = (key: SectionKey) => setOpenSection((prev) => (prev === key ? null : key));
 
@@ -155,6 +176,7 @@ export default function Settings() {
       await updateFirebaseProfile(user, { displayName: trimmed });
       const token = process.env.EXPO_PUBLIC_APPS_SCRIPT_URL ? await user.getIdToken() : undefined;
       await updateProfile(trimmed, token);
+      setEditingProfile(false);
       notify('success', 'Profil diperbarui');
     } catch (failure) {
       notify('error', 'Gagal memperbarui profil', failure instanceof Error ? failure.message : 'Coba lagi.');
@@ -266,6 +288,35 @@ export default function Settings() {
     notify('success', 'Kunci aplikasi aktif', 'Biometrik & PIN siap melindungi aplikasi.');
   }
 
+  async function handleToggleReminder() {
+    try {
+      const next = await toggleDailyReminder(!dailyReminderEnabled);
+      await setDailyReminderEnabled(next);
+      notify('info', next ? 'Pengingat harian aktif (20:00)' : 'Pengingat harian dimatikan');
+    } catch (failure) {
+      notify('error', 'Izin notifikasi ditolak', failure instanceof Error ? failure.message : 'Aktifkan izin notifikasi.');
+    }
+  }
+
+  async function handlePickWallpaper() {
+    try {
+      const result = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ['images'],
+        quality: 0.75,
+        base64: true,
+      });
+      if (result.canceled || !result.assets[0]) return;
+      const asset = result.assets[0];
+      const uri = asset.base64
+        ? `data:${asset.mimeType || 'image/jpeg'};base64,${asset.base64}`
+        : asset.uri;
+      await setLoginWallpaperUri(uri);
+      notify('success', 'Wallpaper login disimpan', 'Akan tampil di halaman depan saat login.');
+    } catch {
+      notify('error', 'Gagal memilih gambar', 'Periksa izin galeri pada perangkat Anda.');
+    }
+  }
+
   const syncSummary =
     conflicts.length > 0
       ? `${conflicts.length} konflik perlu dipilih`
@@ -280,204 +331,264 @@ export default function Settings() {
         ? colors.warning
         : (dark ? colors.secondary : '#059669');
 
+  const inkText = dark ? colors.white : colors.ink;
+  const mutedText = dark ? '#94A3B8' : colors.muted;
+  const inputStyle = [
+    styles.input,
+    dark && { backgroundColor: '#0F172A', borderColor: '#334155', color: colors.white },
+  ];
+
   return (
     <SafeAreaView
       edges={['top', 'left', 'right']}
       style={[styles.screen, dark && { backgroundColor: colors.ink }]}
     >
       <ScrollView contentContainerStyle={styles.scrollContent}>
-        <Copy accessibilityRole="header" style={[styles.pageTitle, dark && { color: colors.white }]}>
-          Pengaturan
-        </Copy>
-        <Copy style={{ color: dark ? '#94A3B8' : colors.muted }}>
-          Ketuk menu untuk membuka pengaturan
-        </Copy>
-        <View style={styles.listGroup}>
-        <SettingsRow
-          icon={<UserIcon size={19} color={colors.primary} />}
-          title="Akun & Profil"
-          subtitle={user?.email ?? 'Profil pengguna'}
-          open={openSection === 'profile'}
-          onPress={() => toggle('profile')}
-          dark={dark}
-        >
-          <Copy style={styles.label}>Email</Copy>
-          <Copy selectable style={styles.hint}>
-            {user?.email}
+        <View style={styles.topHeader}>
+          <Copy accessibilityRole="header" style={[styles.pageTitle, { color: inkText }]}>
+            Akun & Pengaturan
           </Copy>
-          <Copy style={styles.label}>Nama tampilan</Copy>
-          <TextInput
-            placeholder="Nama Anda"
-            placeholderTextColor={colors.muted}
-            value={displayName}
-            onChangeText={setDisplayName}
-            style={styles.input}
-          />
-          <Button label="Simpan profil" secondary busy={savingBudget} onPress={() => void handleSaveProfile()} />
-        </SettingsRow>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={dark ? 'Ubah ke mode terang' : 'Ubah ke mode gelap'}
+            onPress={() => void setTheme(dark ? 'light' : 'dark')}
+            style={[styles.themeToggle, dark && styles.themeToggleDark]}
+          >
+            {dark ? <Sun size={19} color="#FBBF24" /> : <Moon size={19} color={colors.ink} />}
+          </Pressable>
+        </View>
 
-        <SettingsRow
-          icon={<Cloud size={19} color={colors.primary} />}
-          title="Sinkronisasi & Backup Cloud"
-          subtitle={syncSummary}
-          subtitleColor={syncColor}
-          subtitleBold
-          open={openSection === 'sync'}
-          onPress={() => toggle('sync')}
-          dark={dark}
-        >
-          <View style={styles.syncStatusRow}>
-            <Copy style={styles.hint}>Status:</Copy>
-            <Copy style={[styles.syncStatusText, { color: syncColor }]}>
-              {pendingCount > 0 ? `${pendingCount} tersimpan di perangkat` : 'Tersinkronisasi'}
-            </Copy>
+        <View style={styles.profileHero}>
+          <View style={[styles.avatarRing, dark && { borderColor: colors.secondary }]}>
+            <View style={styles.avatarInner}>
+              <Copy style={styles.avatarText}>{initials}</Copy>
+            </View>
           </View>
-          {lastSyncAt ? (
-            <Copy style={styles.hint}>Sinkron terakhir: {lastSyncAt.slice(0, 19).replace('T', ' ')}</Copy>
-          ) : null}
-          <Button label="Sinkronkan sekarang" busy={syncing} onPress={() => void handleSync()} />
 
-          {conflicts.map((conflict) => (
-            <View key={conflict.id} style={styles.conflictBox}>
-              <Copy style={styles.label}>
-                Konflik: {conflict.entity} · {conflict.entity_id.slice(0, 8)}
+          <View style={styles.nameRow}>
+            <Copy style={[styles.profileName, { color: inkText }]}>
+              {user?.displayName?.trim() || 'Pengguna DailySpend'}
+            </Copy>
+            {verified ? <BadgeCheck size={20} color={colors.secondary} /> : null}
+          </View>
+          <Copy style={[styles.profileEmail, { color: mutedText }]}>{user?.email}</Copy>
+
+          <View style={[styles.editBanner, dark && styles.rowCardDark]}>
+            <View style={{ flex: 1 }}>
+              <Copy style={[styles.editBannerTitle, { color: inkText }]}>Profil akun</Copy>
+              <Copy style={{ fontSize: 12, color: mutedText }}>
+                {user?.displayName ? 'Nama tampilan sudah diatur' : 'Lengkapi nama tampilan Anda'}
               </Copy>
-              <View style={styles.conflictActions}>
-                <View style={{ flex: 1 }}>
-                  <Button
-                    label="Pakai perangkat"
-                    secondary
-                    onPress={() =>
-                      void (user
-                        ? user.getIdToken().then((t) => resolveConflict(conflict.id, 'local', t))
-                        : resolveConflict(conflict.id, 'local'))
-                    }
-                  />
-                </View>
-                <View style={{ flex: 1 }}>
-                  <Button
-                    label="Pakai cloud"
-                    secondary
-                    onPress={() => void resolveConflict(conflict.id, 'remote')}
-                  />
+            </View>
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => setEditingProfile((v) => !v)}
+              style={[styles.editPillBtn, dark && { borderColor: '#475569' }]}
+            >
+              <Copy style={[styles.editPillText, { color: inkText }]}>
+                {editingProfile ? 'Tutup' : 'Edit Profil'}
+              </Copy>
+            </Pressable>
+          </View>
+
+          {editingProfile ? (
+            <View style={[styles.editProfileBox, dark && styles.rowCardDark]}>
+              <Copy style={[styles.label, { color: inkText }]}>Nama tampilan</Copy>
+              <TextInput
+                placeholder="Masukkan nama Anda"
+                placeholderTextColor={mutedText}
+                value={displayName}
+                onChangeText={setDisplayName}
+                style={inputStyle}
+              />
+              <Button label="Simpan profil" busy={savingBudget} onPress={() => void handleSaveProfile()} />
+            </View>
+          ) : null}
+        </View>
+
+        <View style={styles.listGroup}>
+          <SettingsRow
+            icon={<Cloud size={19} color={dark ? colors.secondary : colors.primary} />}
+            title="Sinkronisasi & Backup Cloud"
+            subtitle={syncSummary}
+            subtitleColor={syncColor}
+            subtitleBold
+            open={openSection === 'sync'}
+            onPress={() => toggle('sync')}
+            dark={dark}
+          >
+            <View style={styles.syncStatusRow}>
+              <Copy style={{ color: mutedText, fontSize: 13 }}>Status:</Copy>
+              <Copy style={[styles.syncStatusText, { color: syncColor }]}>
+                {pendingCount > 0 ? `${pendingCount} tersimpan di perangkat` : 'Tersinkronisasi'}
+              </Copy>
+            </View>
+            {lastSyncAt ? (
+              <Copy style={{ color: mutedText, fontSize: 13 }}>
+                Sinkron terakhir: {lastSyncAt.slice(0, 19).replace('T', ' ')}
+              </Copy>
+            ) : null}
+            <Button label="Sinkronkan sekarang" busy={syncing} onPress={() => void handleSync()} />
+
+            {conflicts.map((conflict) => (
+              <View key={conflict.id} style={styles.conflictBox}>
+                <Copy style={[styles.label, { color: inkText }]}>
+                  Konflik: {conflict.entity} · {conflict.entity_id.slice(0, 8)}
+                </Copy>
+                <View style={styles.conflictActions}>
+                  <View style={{ flex: 1 }}>
+                    <Button
+                      label="Pakai perangkat"
+                      secondary
+                      onPress={() =>
+                        void (user
+                          ? user.getIdToken().then((t) => resolveConflict(conflict.id, 'local', t))
+                          : resolveConflict(conflict.id, 'local'))
+                      }
+                    />
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <Button
+                      label="Pakai cloud"
+                      secondary
+                      onPress={() => void resolveConflict(conflict.id, 'remote')}
+                    />
+                  </View>
                 </View>
               </View>
-            </View>
-          ))}
-        </SettingsRow>
+            ))}
+          </SettingsRow>
 
-        <SettingsRow
-          icon={<Wallet size={19} color={colors.primary} />}
-          title="Batas Pengeluaran (Budget)"
-          subtitle={budgets.length > 0 ? `${budgets.length} aturan batas aktif` : 'Belum diatur'}
-          open={openSection === 'budget'}
-          onPress={() => toggle('budget')}
-          dark={dark}
-        >
-          <Copy style={styles.sectionHeading}>Batas harian default</Copy>
-          <TextInput
-            keyboardType="number-pad"
-            placeholder="Nominal batas harian (Rp)"
-            placeholderTextColor={colors.muted}
-            value={defaultAmount}
-            onChangeText={setDefaultAmount}
-            style={styles.input}
-          />
-          <DateField
-            label="Berlaku mulai tanggal"
-            value={defaultEffectiveDate}
-            onChange={setDefaultEffectiveDate}
-            disabled={savingBudget}
-          />
-          <Button label="Simpan batas default" busy={savingBudget} onPress={() => void handleSaveDefault()} />
-
-          <View style={styles.divider} />
-          <Copy style={styles.sectionHeading}>Override tanggal tertentu</Copy>
-          <DateField label="Tanggal" value={overrideDate} onChange={setOverrideDate} disabled={savingBudget} />
-          <TextInput
-            keyboardType="number-pad"
-            placeholder="Nominal khusus (Rp)"
-            placeholderTextColor={colors.muted}
-            value={overrideAmount}
-            onChangeText={setOverrideAmount}
-            style={styles.input}
-          />
-          <Button label="Simpan override tanggal" secondary busy={savingBudget} onPress={() => void handleSaveOverride()} />
-
-          <View style={styles.divider} />
-          <Copy style={styles.sectionHeading}>Batas mingguan & bulanan (opsional)</Copy>
-          <TextInput
-            keyboardType="number-pad"
-            placeholder="Batas minggu ini (Rp)"
-            placeholderTextColor={colors.muted}
-            value={weeklyAmount}
-            onChangeText={setWeeklyAmount}
-            style={styles.input}
-          />
-          <Button label="Simpan batas mingguan" secondary busy={savingBudget} onPress={() => void handleSavePeriod('weekly', weeklyAmount)} />
-          <TextInput
-            keyboardType="number-pad"
-            placeholder="Batas bulan ini (Rp)"
-            placeholderTextColor={colors.muted}
-            value={monthlyAmount}
-            onChangeText={setMonthlyAmount}
-            style={styles.input}
-          />
-          <Button label="Simpan batas bulanan" secondary busy={savingBudget} onPress={() => void handleSavePeriod('monthly', monthlyAmount)} />
-
-          {budgets.length > 0 && (
-            <>
-              <View style={styles.divider} />
-              <Copy style={styles.sectionHeading}>Daftar batas aktif</Copy>
-              {budgets.map((b) => (
-                <View key={b.id} style={styles.budgetItem}>
-                  <Copy style={styles.budgetPeriod}>
-                    {b.period === 'daily_default'
-                      ? `Default (${b.period_start})`
-                      : b.period === 'daily'
-                        ? `Override (${b.period_start})`
-                        : b.period === 'weekly'
-                          ? `Mingguan (${b.period_start})`
-                          : `Bulanan (${b.period_start.slice(0, 7)})`}
-                  </Copy>
-                  <Copy style={styles.budgetAmount}>{formatIDR(b.amount)}</Copy>
-                </View>
-              ))}
-            </>
-          )}
-        </SettingsRow>
-
-        <SettingsRow
-          icon={<Shield size={19} color={colors.primary} />}
-          title="Tampilan & Keamanan"
-          subtitle={`${dark ? 'Tema Gelap' : 'Tema Terang'} · ${appLockEnabled ? 'Kunci aktif' : 'Tanpa kunci'}`}
-          open={openSection === 'security'}
-          onPress={() => toggle('security')}
-          dark={dark}
-        >
-          <Button
-            label={dark ? 'Ubah ke Tema Terang' : 'Ubah ke Tema Gelap'}
-            secondary
-            onPress={() => void setTheme(dark ? 'light' : 'dark')}
-          />
-          {!appLockEnabled && (
+          <SettingsRow
+            icon={<Wallet size={19} color={dark ? colors.secondary : colors.primary} />}
+            title="Batas Pengeluaran (Budget)"
+            subtitle={budgets.length > 0 ? `${budgets.length} aturan batas aktif` : 'Belum diatur'}
+            open={openSection === 'budget'}
+            onPress={() => toggle('budget')}
+            dark={dark}
+          >
+            <Copy style={[styles.sectionHeading, { color: inkText }]}>Batas harian default</Copy>
             <TextInput
               keyboardType="number-pad"
-              secureTextEntry
-              maxLength={6}
-              placeholder="PIN cadangan (4–6 digit)"
-              placeholderTextColor={colors.muted}
-              value={pinDraft}
-              onChangeText={setPinDraft}
-              style={styles.input}
+              placeholder="Nominal batas harian (Rp)"
+              placeholderTextColor={mutedText}
+              value={defaultAmount}
+              onChangeText={setDefaultAmount}
+              style={inputStyle}
             />
-          )}
-          <Button
-            label={appLockEnabled ? 'Nonaktifkan Kunci Aplikasi' : 'Aktifkan Kunci (Biometrik / PIN)'}
-            secondary
-            onPress={() => void handleToggleAppLock()}
-          />
-        </SettingsRow>
+            <DateField
+              label="Berlaku mulai tanggal"
+              value={defaultEffectiveDate}
+              onChange={setDefaultEffectiveDate}
+              disabled={savingBudget}
+            />
+            <Button label="Simpan batas default" busy={savingBudget} onPress={() => void handleSaveDefault()} />
+
+            <View style={[styles.divider, dark && { backgroundColor: '#334155' }]} />
+            <Copy style={[styles.sectionHeading, { color: inkText }]}>Override tanggal tertentu</Copy>
+            <DateField label="Tanggal" value={overrideDate} onChange={setOverrideDate} disabled={savingBudget} />
+            <TextInput
+              keyboardType="number-pad"
+              placeholder="Nominal khusus (Rp)"
+              placeholderTextColor={mutedText}
+              value={overrideAmount}
+              onChangeText={setOverrideAmount}
+              style={inputStyle}
+            />
+            <Button label="Simpan override tanggal" secondary busy={savingBudget} onPress={() => void handleSaveOverride()} />
+
+            <View style={[styles.divider, dark && { backgroundColor: '#334155' }]} />
+            <Copy style={[styles.sectionHeading, { color: inkText }]}>Batas mingguan & bulanan (opsional)</Copy>
+            <TextInput
+              keyboardType="number-pad"
+              placeholder="Batas minggu ini (Rp)"
+              placeholderTextColor={mutedText}
+              value={weeklyAmount}
+              onChangeText={setWeeklyAmount}
+              style={inputStyle}
+            />
+            <Button label="Simpan batas mingguan" secondary busy={savingBudget} onPress={() => void handleSavePeriod('weekly', weeklyAmount)} />
+            <TextInput
+              keyboardType="number-pad"
+              placeholder="Batas bulan ini (Rp)"
+              placeholderTextColor={mutedText}
+              value={monthlyAmount}
+              onChangeText={setMonthlyAmount}
+              style={inputStyle}
+            />
+            <Button label="Simpan batas bulanan" secondary busy={savingBudget} onPress={() => void handleSavePeriod('monthly', monthlyAmount)} />
+
+            {budgets.length > 0 && (
+              <>
+                <View style={[styles.divider, dark && { backgroundColor: '#334155' }]} />
+                <Copy style={[styles.sectionHeading, { color: inkText }]}>Daftar batas aktif</Copy>
+                {budgets.map((b) => (
+                  <View key={b.id} style={[styles.budgetItem, dark && { borderBottomColor: '#334155' }]}>
+                    <Copy style={{ color: mutedText, fontSize: 13 }}>
+                      {b.period === 'daily_default'
+                        ? `Default (${b.period_start})`
+                        : b.period === 'daily'
+                          ? `Override (${b.period_start})`
+                          : b.period === 'weekly'
+                            ? `Mingguan (${b.period_start})`
+                            : `Bulanan (${b.period_start.slice(0, 7)})`}
+                    </Copy>
+                    <Copy style={[styles.budgetAmount, { color: inkText }]}>{formatIDR(b.amount)}</Copy>
+                  </View>
+                ))}
+              </>
+            )}
+          </SettingsRow>
+
+          <SettingsRow
+            icon={<Shield size={19} color={dark ? colors.secondary : colors.primary} />}
+            title="Keamanan & Pengingat"
+            subtitle={`${appLockEnabled ? 'Kunci aktif' : 'Tanpa kunci'} · ${dailyReminderEnabled ? 'Pengingat 20:00' : 'Pengingat mati'}`}
+            open={openSection === 'security'}
+            onPress={() => toggle('security')}
+            dark={dark}
+          >
+            {!appLockEnabled && (
+              <TextInput
+                keyboardType="number-pad"
+                secureTextEntry
+                maxLength={6}
+                placeholder="PIN cadangan (4–6 digit)"
+                placeholderTextColor={mutedText}
+                value={pinDraft}
+                onChangeText={setPinDraft}
+                style={inputStyle}
+              />
+            )}
+            <Button
+              label={appLockEnabled ? 'Nonaktifkan Kunci Aplikasi' : 'Aktifkan Kunci (Biometrik / PIN)'}
+              secondary
+              onPress={() => void handleToggleAppLock()}
+            />
+            <Button
+              label={dailyReminderEnabled ? 'Pengingat Harian 20:00: Aktif' : 'Aktifkan Pengingat Harian 20:00'}
+              secondary
+              onPress={() => void handleToggleReminder()}
+            />
+            <View style={[styles.divider, dark && { backgroundColor: '#334155' }]} />
+            <Copy style={[styles.sectionHeading, { color: inkText }]}>Wallpaper Halaman Login</Copy>
+            {loginWallpaperUri ? (
+              <Image source={{ uri: loginWallpaperUri }} style={styles.wallpaperPreview} resizeMode="cover" />
+            ) : (
+              <Copy style={{ color: mutedText, fontSize: 13 }}>Menggunakan latar biru royal bawaan.</Copy>
+            )}
+            <Button label="Pilih Wallpaper Login" secondary onPress={() => void handlePickWallpaper()} />
+            {loginWallpaperUri ? (
+              <Button
+                label="Reset Wallpaper Bawaan"
+                secondary
+                onPress={() => {
+                  void setLoginWallpaperUri(null);
+                  notify('info', 'Wallpaper login dikembalikan ke bawaan');
+                }}
+              />
+            ) : null}
+          </SettingsRow>
         </View>
       </ScrollView>
 
@@ -488,10 +599,10 @@ export default function Settings() {
             accessibilityRole="button"
             accessibilityLabel="Keluar dari akun"
             onPress={() => setVisible(true)}
-            style={[styles.logoutBtn, dark && styles.rowCardDark]}
+            style={styles.logoutBtn}
           >
-            <LogOut size={18} color={dark ? colors.secondary : colors.primary} />
-            <Copy style={[styles.logoutBtnText, dark && { color: colors.secondary }]} numberOfLines={1}>
+            <LogOut size={18} color={colors.white} />
+            <Copy style={styles.logoutBtnText} numberOfLines={1}>
               Keluar
             </Copy>
           </Pressable>
@@ -540,7 +651,76 @@ export default function Settings() {
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.background },
   scrollContent: { padding: spacing.xl, gap: spacing.lg, paddingBottom: spacing.xl },
-  pageTitle: { fontFamily: font.bold, fontSize: 28 },
+  topHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  pageTitle: { fontFamily: font.bold, fontSize: 24 },
+  themeToggle: {
+    width: 42,
+    height: 42,
+    borderRadius: 21,
+    backgroundColor: colors.white,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  themeToggleDark: {
+    backgroundColor: '#1E293B',
+    borderColor: '#334155',
+  },
+  profileHero: { alignItems: 'center', gap: spacing.sm },
+  avatarRing: {
+    width: 88,
+    height: 88,
+    borderRadius: 44,
+    borderWidth: 2.5,
+    borderColor: colors.primary,
+    padding: 4,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  avatarInner: {
+    width: '100%',
+    height: '100%',
+    borderRadius: 38,
+    backgroundColor: colors.primary,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  avatarText: { color: colors.white, fontFamily: font.bold, fontSize: 26 },
+  nameRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 2 },
+  profileName: { fontFamily: font.bold, fontSize: 21 },
+  profileEmail: { fontSize: 13 },
+  editBanner: {
+    width: '100%',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+    backgroundColor: colors.white,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.md,
+    marginTop: spacing.xs,
+  },
+  editBannerTitle: { fontFamily: font.bold, fontSize: 14 },
+  editPillBtn: {
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: 20,
+    borderWidth: 1.5,
+    borderColor: colors.ink,
+  },
+  editPillText: { fontFamily: font.bold, fontSize: 12 },
+  editProfileBox: {
+    width: '100%',
+    backgroundColor: colors.white,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    padding: spacing.lg,
+    gap: spacing.sm,
+  },
   listGroup: { gap: spacing.sm },
   rowCard: {
     backgroundColor: colors.white,
@@ -570,7 +750,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   rowIconDark: {
-    backgroundColor: '#064E3B',
+    backgroundColor: '#0F172A',
   },
   rowText: { flex: 1, gap: 2 },
   rowTitle: { fontFamily: font.bold, fontSize: 15, color: colors.ink },
@@ -589,9 +769,9 @@ const styles = StyleSheet.create({
   sectionHeading: { fontFamily: font.bold, fontSize: 14, marginTop: spacing.xs },
   divider: { height: 1, backgroundColor: '#E2E8F0', marginVertical: spacing.xs },
   label: { fontFamily: font.semibold, fontSize: 13 },
-  hint: { color: colors.muted, fontSize: 13 },
   syncStatusRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   syncStatusText: { fontFamily: font.bold, fontSize: 13 },
+  wallpaperPreview: { width: '100%', height: 140, borderRadius: radius.sm, backgroundColor: '#0F172A' },
   input: {
     minHeight: 48,
     borderWidth: 1,
@@ -613,11 +793,11 @@ const styles = StyleSheet.create({
     borderBottomWidth: StyleSheet.hairlineWidth,
     borderBottomColor: '#E2E8F0',
   },
-  budgetPeriod: { color: colors.muted, fontSize: 13 },
   budgetAmount: { fontFamily: font.bold, fontSize: 14 },
   pinnedFooter: {
     paddingHorizontal: spacing.xl,
-    paddingVertical: spacing.md,
+    paddingTop: spacing.md,
+    paddingBottom: 96,
     backgroundColor: colors.background,
     borderTopWidth: 1,
     borderTopColor: '#E2E8F0',
@@ -633,14 +813,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: spacing.sm,
-    backgroundColor: colors.mint,
+    backgroundColor: '#EA580C',
     borderRadius: radius.sm,
-    borderWidth: 1,
-    borderColor: '#A7F3D0',
     minHeight: 52,
     paddingHorizontal: spacing.md,
   },
-  logoutBtnText: { fontFamily: font.bold, fontSize: 15, color: colors.primary },
+  logoutBtnText: { fontFamily: font.bold, fontSize: 15, color: colors.white },
   deleteBtn: {
     flex: 3,
     flexDirection: 'row',

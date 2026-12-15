@@ -2,6 +2,7 @@ import CircleAlert from 'lucide-react-native/icons/circle-alert';
 import { useRef } from 'react';
 import { AccessibilityInfo, Modal, Pressable, StyleSheet, View, type ViewInstance } from 'react-native';
 import Animated, { FadeIn, FadeInDown, ReduceMotion } from 'react-native-reanimated';
+import { usePreferences } from '../../stores/preferences';
 import { colors, font, radius, spacing } from '../../theme/tokens';
 import { Button, Copy } from './ui';
 
@@ -10,6 +11,7 @@ export function AppAlert({ visible, title, message, confirmLabel, busy, onCancel
   onCancel: () => void; onConfirm: () => void;
 }) {
   const cancelRef = useRef<ViewInstance>(null);
+  const dark = usePreferences((s) => s.theme === 'dark');
   const cancel = () => { if (!busy) onCancel(); };
 
   return (
@@ -22,10 +24,13 @@ export function AppAlert({ visible, title, message, confirmLabel, busy, onCancel
           style={StyleSheet.absoluteFill}>
           <Pressable style={styles.backdrop} onPress={cancel} accessible={false} />
         </Animated.View>
-        <Animated.View entering={FadeInDown.duration(260).reduceMotion(ReduceMotion.System)} style={styles.card}>
+        <Animated.View
+          entering={FadeInDown.duration(260).reduceMotion(ReduceMotion.System)}
+          style={[styles.card, dark && { backgroundColor: '#1E293B', borderColor: '#334155', borderWidth: 1 }]}
+        >
           <View style={styles.icon}><CircleAlert color={colors.dangerInk} size={26} /></View>
-          <Copy accessibilityRole="header" style={styles.title}>{title}</Copy>
-          <Copy style={styles.message}>{message}</Copy>
+          <Copy accessibilityRole="header" style={[styles.title, dark && { color: colors.white }]}>{title}</Copy>
+          <Copy style={[styles.message, dark && { color: '#94A3B8' }]}>{message}</Copy>
           <Button label={confirmLabel} busy={busy} danger onPress={onConfirm} />
           <Button label="Batal" secondary disabled={busy} onPress={cancel} focusRef={cancelRef} />
         </Animated.View>

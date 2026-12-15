@@ -5,7 +5,9 @@ import BottomSheet, {
   type BottomSheetBackdropProps,
 } from '@gorhom/bottom-sheet';
 import * as Haptics from 'expo-haptics';
+import Check from 'lucide-react-native/icons/check';
 import Plus from 'lucide-react-native/icons/plus';
+import X from 'lucide-react-native/icons/x';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { BackHandler, Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -15,6 +17,7 @@ import { Button, Copy } from '../../components/ui/ui';
 import type { CategoryRecord } from '../../db/repositories';
 import type { TransactionRecord } from './calculations';
 import { useFinanceStore } from '../../stores/finance';
+import { usePreferences } from '../../stores/preferences';
 import { colors, font, radius, spacing } from '../../theme/tokens';
 import { localDateInJakarta, parsePositiveIDR } from '../../utils/money';
 
@@ -47,6 +50,10 @@ function TransactionSheetForm({
   const [addingCat, setAddingCat] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const dark = usePreferences((s) => s.theme === 'dark');
+  const inkText = dark ? colors.white : colors.ink;
+  const mutedText = dark ? '#94A3B8' : colors.muted;
+  const inputDark = dark ? { backgroundColor: '#0F172A', borderColor: '#334155', color: colors.white } : null;
 
   async function handleAddCategory() {
     const trimmed = newCategory.trim();
@@ -103,40 +110,42 @@ function TransactionSheetForm({
       keyboardShouldPersistTaps="handled"
       contentContainerStyle={[styles.content, { paddingBottom: bottomInset + spacing.xl }]}
     >
-      <Copy accessibilityRole="header" style={styles.title}>
+      <Copy accessibilityRole="header" style={[styles.title, { color: inkText }]}>
         {editingTx ? 'Ubah pengeluaran' : 'Tambah pengeluaran'}
       </Copy>
 
       <View style={styles.group}>
-        <Copy style={styles.label}>Nominal (Rp)</Copy>
+        <Copy style={[styles.label, { color: inkText }]}>Nominal (Rp)</Copy>
         <BottomSheetTextInput
           accessibilityLabel="Nominal pengeluaran"
           keyboardType="number-pad"
           placeholder="Contoh: 25000"
-          placeholderTextColor={colors.muted}
+          placeholderTextColor={mutedText}
           value={amountText}
           onChangeText={setAmountText}
           editable={!busy}
-          style={styles.input}
+          style={[styles.input, inputDark]}
         />
       </View>
 
       <View style={styles.group}>
         <View style={styles.catHeader}>
-          <Copy style={styles.label}>Kategori</Copy>
+          <Copy style={[styles.label, { color: inkText }]}>Kategori</Copy>
           <Pressable accessibilityRole="button" onPress={() => setAddingCat((v) => !v)} style={styles.addCatBtn}>
-            <Plus size={14} color={colors.primary} />
-            <Copy style={styles.addCatText}>{addingCat ? 'Batal' : 'Kategori baru'}</Copy>
+            <Plus size={14} color={dark ? colors.secondary : colors.primary} />
+            <Copy style={[styles.addCatText, dark && { color: colors.secondary }]}>
+              {addingCat ? 'Batal' : 'Kategori baru'}
+            </Copy>
           </Pressable>
         </View>
         {addingCat && (
           <View style={styles.newCatRow}>
             <BottomSheetTextInput
               placeholder="Nama kategori baru"
-              placeholderTextColor={colors.muted}
+              placeholderTextColor={mutedText}
               value={newCategory}
               onChangeText={setNewCategory}
-              style={[styles.input, { flex: 1 }]}
+              style={[styles.input, inputDark, { flex: 1 }]}
             />
             <Pressable accessibilityRole="button" onPress={() => void handleAddCategory()} style={styles.saveCatBtn}>
               <Copy style={{ color: colors.white, fontFamily: font.bold }}>Tambah</Copy>
@@ -156,11 +165,14 @@ function TransactionSheetForm({
                   onPress={() => setCategoryId(cat.id)}
                   style={[
                     styles.chip,
+                    dark && { backgroundColor: '#0F172A', borderColor: '#334155' },
                     selected && { backgroundColor: colors.primary, borderColor: colors.primary },
                   ]}
                 >
                   <View style={[styles.dot, { backgroundColor: selected ? colors.mint : cat.color }]} />
-                  <Copy style={[styles.chipText, selected && { color: colors.white }]}>{cat.name}</Copy>
+                  <Copy style={[styles.chipText, { color: inkText }, selected && { color: colors.white }]}>
+                    {cat.name}
+                  </Copy>
                 </Pressable>
               );
             })}
@@ -170,15 +182,15 @@ function TransactionSheetForm({
       <DateField label="Tanggal" value={localDate} onChange={setLocalDate} disabled={busy} />
 
       <View style={styles.group}>
-        <Copy style={styles.label}>Catatan (opsional)</Copy>
+        <Copy style={[styles.label, { color: inkText }]}>Catatan (opsional)</Copy>
         <BottomSheetTextInput
           accessibilityLabel="Catatan pengeluaran"
           placeholder="Contoh: Makan siang"
-          placeholderTextColor={colors.muted}
+          placeholderTextColor={mutedText}
           value={note}
           onChangeText={setNote}
           editable={!busy}
-          style={styles.input}
+          style={[styles.input, inputDark]}
         />
       </View>
 
@@ -188,8 +200,19 @@ function TransactionSheetForm({
         </Copy>
       ) : null}
 
-      <Button label={editingTx ? 'Simpan perubahan' : 'Simpan pengeluaran'} busy={busy} onPress={() => void handleSave()} />
-      <Button label="Batal" secondary disabled={busy} onPress={onClose} />
+      <Button
+        label={editingTx ? 'Simpan perubahan' : 'Simpan pengeluaran'}
+        icon={<Check size={18} color={colors.white} strokeWidth={2.4} />}
+        busy={busy}
+        onPress={() => void handleSave()}
+      />
+      <Button
+        label="Batal"
+        icon={<X size={18} color={colors.primary} strokeWidth={2.2} />}
+        secondary
+        disabled={busy}
+        onPress={onClose}
+      />
     </BottomSheetScrollView>
   );
 }
@@ -204,6 +227,7 @@ function OpenTransactionSheet() {
   const sheet = useRef<BottomSheet>(null);
   const { bottom } = useSafeAreaInsets();
   const { editingTx, categories, addExpense, editExpense, addCategory, closeSheet } = useFinanceStore();
+  const dark = usePreferences((s) => s.theme === 'dark');
 
   useEffect(() => {
     const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
@@ -228,6 +252,8 @@ function OpenTransactionSheet() {
       enablePanDownToClose
       keyboardBehavior="interactive"
       keyboardBlurBehavior="restore"
+      backgroundStyle={dark ? { backgroundColor: '#1E293B' } : undefined}
+      handleIndicatorStyle={dark ? { backgroundColor: '#64748B' } : undefined}
       backdropComponent={backdrop}
       onClose={closeSheet}
     >

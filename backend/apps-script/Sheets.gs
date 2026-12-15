@@ -10,7 +10,7 @@ function sanitizeCell(value) {
   if (value === null || value === undefined) return '';
   if (typeof value === 'number' || typeof value === 'boolean') return value;
   const text = String(value);
-  return /^[=+\-@\t\r]/.test(text) ? `'${text}` : text;
+  return /^[=+\-@\t\r]/.test(text) || /^\d{4}-\d{2}-\d{2}$/.test(text) ? `'${text}` : text;
 }
 
 function getPrivateSpreadsheet() {
@@ -42,7 +42,12 @@ function readUserRows(ss, name, uid) {
     if (String(values[i][uidIndex]) !== uid) continue;
     const obj = {};
     for (let j = 0; j < headers.length; j += 1) {
-      obj[headers[j]] = values[i][j];
+      const cell = values[i][j];
+      if (cell instanceof Date && (headers[j] === 'local_date' || headers[j] === 'period_start')) {
+        obj[headers[j]] = Utilities.formatDate(cell, 'Asia/Jakarta', 'yyyy-MM-dd');
+      } else {
+        obj[headers[j]] = cell;
+      }
     }
     rows.push({ rowIndex: i + 1, record: obj });
   }

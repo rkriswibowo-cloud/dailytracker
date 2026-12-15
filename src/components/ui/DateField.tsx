@@ -2,6 +2,7 @@ import DateTimePicker, { type DateTimePickerEvent } from '@react-native-communit
 import Calendar from 'lucide-react-native/icons/calendar';
 import { useState } from 'react';
 import { Platform, Pressable, StyleSheet, View } from 'react-native';
+import { usePreferences } from '../../stores/preferences';
 import { colors, font, radius, spacing } from '../../theme/tokens';
 import { Copy } from './ui';
 
@@ -45,6 +46,7 @@ export function DateField({
   disabled?: boolean;
 }) {
   const [open, setOpen] = useState(false);
+  const dark = usePreferences((s) => s.theme === 'dark');
 
   function handleChange(event: DateTimePickerEvent, selected?: Date) {
     if (Platform.OS !== 'ios') {
@@ -57,17 +59,21 @@ export function DateField({
 
   return (
     <View style={styles.group}>
-      <Copy style={styles.label}>{label}</Copy>
+      <Copy style={[styles.label, dark && { color: colors.white }]}>{label}</Copy>
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={`${label}: ${formatDisplayDate(value)}`}
         disabled={disabled}
         onPress={() => setOpen(true)}
-        style={[styles.trigger, disabled && styles.dimmed]}
+        style={[
+          styles.trigger,
+          dark && { backgroundColor: '#0F172A', borderColor: '#334155' },
+          disabled && styles.dimmed,
+        ]}
       >
-        <Calendar size={18} color={colors.primary} />
-        <Copy style={styles.valueText}>{formatDisplayDate(value)}</Copy>
-        <Copy style={styles.ymdText}>{value}</Copy>
+        <Calendar size={18} color={dark ? colors.secondary : colors.primary} />
+        <Copy style={[styles.valueText, dark && { color: colors.white }]}>{formatDisplayDate(value)}</Copy>
+        <Copy style={[styles.ymdText, dark && { color: '#94A3B8' }]}>{value}</Copy>
       </Pressable>
 
       {open && (

@@ -1,6 +1,7 @@
 import { randomUUID } from 'expo-crypto';
 import type { TransactionRecord } from '../features/transactions/calculations';
 import type { OutboxEntry, SyncConflict } from '../services/sync';
+import { normalizeYMD } from '../utils/money';
 import { getUserDatabase } from './client';
 
 export type CategoryRecord = {
@@ -17,15 +18,15 @@ export type CategoryRecord = {
   deleted_at: string | null;
 };
 
-const defaultCategories: { name: string; icon: string; color: string }[] = [
-  { name: 'Makanan', icon: 'utensils', color: '#F97316' },
-  { name: 'Transportasi', icon: 'car', color: '#0EA5E9' },
-  { name: 'Belanja', icon: 'shopping-bag', color: '#EC4899' },
-  { name: 'Tagihan', icon: 'receipt', color: '#6366F1' },
-  { name: 'Kesehatan', icon: 'heart-pulse', color: '#EF4444' },
-  { name: 'Hiburan', icon: 'gamepad-2', color: '#8B5CF6' },
-  { name: 'Pendidikan', icon: 'book-open', color: '#14B8A6' },
-  { name: 'Lainnya', icon: 'tag', color: '#64748B' },
+const defaultCategories: { id: string; name: string; icon: string; color: string }[] = [
+  { id: 'default-makanan', name: 'Makanan', icon: 'utensils', color: '#F97316' },
+  { id: 'default-transportasi', name: 'Transportasi', icon: 'car', color: '#0EA5E9' },
+  { id: 'default-belanja', name: 'Belanja', icon: 'shopping-bag', color: '#EC4899' },
+  { id: 'default-tagihan', name: 'Tagihan', icon: 'receipt', color: '#6366F1' },
+  { id: 'default-kesehatan', name: 'Kesehatan', icon: 'heart-pulse', color: '#EF4444' },
+  { id: 'default-hiburan', name: 'Hiburan', icon: 'gamepad-2', color: '#8B5CF6' },
+  { id: 'default-pendidikan', name: 'Pendidikan', icon: 'book-open', color: '#14B8A6' },
+  { id: 'default-lainnya', name: 'Lainnya', icon: 'tag', color: '#64748B' },
 ];
 
 export async function ensureUserSeeded(userId: string, email: string, displayName?: string | null): Promise<void> {
@@ -45,9 +46,9 @@ export async function ensureUserSeeded(userId: string, email: string, displayNam
     if ((countRow?.total ?? 0) === 0) {
       for (const item of defaultCategories) {
         await db.runAsync(
-          `INSERT INTO categories (id, user_id, name, type, icon, color, archived, created_at, updated_at, version)
+          `INSERT OR IGNORE INTO categories (id, user_id, name, type, icon, color, archived, created_at, updated_at, version)
            VALUES (?, ?, ?, 'expense', ?, ?, 0, ?, ?, 1)`,
-          [randomUUID(), userId, item.name, item.icon, item.color, now, now],
+          [item.id, userId, item.name, item.icon, item.color, now, now],
         );
       }
     }
@@ -91,12 +92,13 @@ export async function createCategory(
 
 export async function listTransactions(userId: string): Promise<TransactionRecord[]> {
   const db = await getUserDatabase(userId);
-  return db.getAllAsync<TransactionRecord>(
+  const rows = await db.getAllAsync<TransactionRecord>(
     `SELECT * FROM transactions
      WHERE user_id = ? AND deleted_at IS NULL
      ORDER BY local_date DESC, occurred_at DESC, created_at DESC`,
     [userId],
   );
+  return rows.map((row) => ({ ...row, local_date: normalizeYMD(row.local_date) }));
 }
 
 export async function createExpense(
@@ -412,8 +414,13 @@ export async function applyPulledChanges(
 ): Promise<void> {
   const db = await getUserDatabase(userId);
   const now = new Date().toISOString();
+  const ordered = [...changes].sort((a, b) => {
+    const rank = (e: string) => (e === 'categories' ? 0 : e === 'budgets' ? 1 : 2);
+    return rank(a.entity) - rank(b.entity);
+  });
+
   await db.withTransactionAsync(async () => {
-    for (const change of changes) {
+    for (const change of ordered) {
       const r = change.record;
       const id = String(r.id || '');
       if (!id) continue;
@@ -432,6 +439,13 @@ export async function applyPulledChanges(
           ],
         );
       } else if (change.entity === 'transactions') {
+        const catId = String(r.category_id || 'default-lainnya');
+        await db.runAsync(
+          `INSERT OR IGNORE INTO categories (id, user_id, name, type, icon, color, archived, created_at, updated_at, version)
+           VALUES (?, ?, 'Lainnya', 'expense', 'tag', '#64748B', 0, ?, ?, 1)`,
+          [catId, userId, now, now],
+        );
+        const localDate = normalizeYMD(r.local_date, now.slice(0, 10));
         await db.runAsync(
           `INSERT INTO transactions
            (id, user_id, type, amount, category_id, wallet_id, note, occurred_at, local_date, created_at, updated_at, version, deleted_at, sync_state)
@@ -441,13 +455,14 @@ export async function applyPulledChanges(
              local_date = excluded.local_date, updated_at = excluded.updated_at,
              version = excluded.version, deleted_at = excluded.deleted_at, sync_state = 'synced'`,
           [
-            id, userId, String(r.type || 'expense'), Number(r.amount || 0), String(r.category_id || ''),
-            r.note ? String(r.note) : null, String(r.occurred_at || now), String(r.local_date || now.slice(0, 10)),
+            id, userId, String(r.type || 'expense'), Number(r.amount || 0), catId,
+            r.note ? String(r.note) : null, String(r.occurred_at || now), localDate,
             String(r.created_at || now), String(r.updated_at || now), Number(r.version || 1),
             r.deleted_at ? String(r.deleted_at) : null,
           ],
         );
       } else if (change.entity === 'budgets') {
+        const periodStart = normalizeYMD(r.period_start, now.slice(0, 10));
         await db.runAsync(
           `INSERT INTO budgets
            (id, user_id, period, period_start, amount, created_at, updated_at, version, deleted_at, sync_state)
@@ -456,7 +471,7 @@ export async function applyPulledChanges(
              amount = excluded.amount, updated_at = excluded.updated_at,
              version = excluded.version, deleted_at = excluded.deleted_at, sync_state = 'synced'`,
           [
-            id, userId, String(r.period || 'daily_default'), String(r.period_start || now.slice(0, 10)),
+            id, userId, String(r.period || 'daily_default'), periodStart,
             Number(r.amount || 0), String(r.created_at || now), String(r.updated_at || now),
             Number(r.version || 1), r.deleted_at ? String(r.deleted_at) : null,
           ],

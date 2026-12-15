@@ -2,7 +2,7 @@ import { digestStringAsync, CryptoDigestAlgorithm } from 'expo-crypto';
 import * as LocalAuthentication from 'expo-local-authentication';
 import * as SecureStore from 'expo-secure-store';
 import Lock from 'lucide-react-native/icons/lock';
-import { useCallback, useEffect, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { AppState, StyleSheet, TextInput, View } from 'react-native';
 import { Button, Copy } from '../../components/ui/ui';
 import { usePreferences } from '../../stores/preferences';
@@ -20,11 +20,14 @@ export async function hasAppPin(): Promise<boolean> {
   return Boolean(existing);
 }
 
+const INACTIVITY_MS = 120_000;
+
 export function AppLockGate({ children }: { children: ReactNode }) {
   const { appLockEnabled, hydrate, hydrated } = usePreferences();
   const [locked, setLocked] = useState(false);
   const [pinInput, setPinInput] = useState('');
   const [error, setError] = useState('');
+  const inactivityTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
     if (!hydrated) void hydrate();
@@ -51,15 +54,32 @@ export function AppLockGate({ children }: { children: ReactNode }) {
     }
   }, []);
 
+  const resetInactivity = useCallback(() => {
+    if (inactivityTimer.current) clearTimeout(inactivityTimer.current);
+    if (!appLockEnabled || locked) return;
+    inactivityTimer.current = setTimeout(() => {
+      setLocked(true);
+    }, INACTIVITY_MS);
+  }, [appLockEnabled, locked]);
+
+  useEffect(() => {
+    resetInactivity();
+    return () => {
+      if (inactivityTimer.current) clearTimeout(inactivityTimer.current);
+    };
+  }, [resetInactivity]);
+
   useEffect(() => {
     if (!appLockEnabled) return;
     const sub = AppState.addEventListener('change', (state) => {
       if (state === 'background') {
         setLocked(true);
+      } else if (state === 'active' && locked) {
+        void promptBiometric();
       }
     });
     return () => sub.remove();
-  }, [appLockEnabled]);
+  }, [appLockEnabled, locked, promptBiometric]);
 
   async function verifyPin() {
     const stored = await SecureStore.getItemAsync(PIN_HASH_KEY);
@@ -77,7 +97,13 @@ export function AppLockGate({ children }: { children: ReactNode }) {
     }
   }
 
-  if (!locked || !appLockEnabled) return children;
+  if (!locked || !appLockEnabled) {
+    return (
+      <View style={{ flex: 1 }} onTouchStart={resetInactivity}>
+        {children}
+      </View>
+    );
+  }
 
   return (
     <View style={styles.root}>

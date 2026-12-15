@@ -1,17 +1,21 @@
 import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
+import ArrowDownRight from 'lucide-react-native/icons/arrow-down-right';
+import ArrowUpDown from 'lucide-react-native/icons/arrow-up-down';
+import ArrowUpRight from 'lucide-react-native/icons/arrow-up-right';
+import Bell from 'lucide-react-native/icons/bell';
+import Eye from 'lucide-react-native/icons/eye';
 import Wallet from 'lucide-react-native/icons/wallet';
 import { useMemo, useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
-import { Card, Page } from '../../src/components/ui/Page';
+import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { BatikCardModal } from '../../src/components/finance/BatikCardModal';
 import { Button, Copy } from '../../src/components/ui/ui';
-import {
-  periodBudgetStatus,
-  type BudgetStatusKind,
-  type PeriodKind,
-} from '../../src/features/budgets/budget-calc';
+import { useSession } from '../../src/features/auth/session';
+import { buildPeriodReport, periodBudgetStatus, type PeriodKind } from '../../src/features/budgets/budget-calc';
 import { summarizeExpenses } from '../../src/features/transactions/calculations';
 import { useFinanceStore } from '../../src/stores/finance';
+import { usePreferences } from '../../src/stores/preferences';
 import { colors, font, radius, spacing } from '../../src/theme/tokens';
 import { formatIDR, localDateInJakarta } from '../../src/utils/money';
 
@@ -21,17 +25,15 @@ const periodLabels: { key: PeriodKind; label: string }[] = [
   { key: 'monthly', label: 'Bulanan' },
 ];
 
-const statusMeta: Record<BudgetStatusKind, { label: string; bg: string; fg: string; bar: string }> = {
-  unset: { label: 'Belum diatur', bg: '#1E293B', fg: '#CBD5E1', bar: '#64748B' },
-  safe: { label: 'Aman', bg: '#065F46', fg: '#D1FAE5', bar: colors.secondary },
-  warning: { label: 'Mendekati batas (≥80%)', bg: '#78350F', fg: '#FEF3C7', bar: colors.warning },
-  reached: { label: 'Batas tercapai (100%)', bg: '#7F1D1D', fg: '#FEE2E2', bar: colors.danger },
-  exceeded: { label: 'Melebihi batas (>100%)', bg: '#991B1B', fg: '#FEE2E2', bar: colors.danger },
-};
-
 export default function Home() {
-  const { transactions, categories, budgets, loading, openAddSheet, openEditSheet } = useFinanceStore();
+  const { user } = useSession();
+  const { transactions, categories, budgets, pendingCount, loading, openAddSheet, openEditSheet } =
+    useFinanceStore();
+  const dark = usePreferences((s) => s.theme === 'dark');
+  const { top } = useSafeAreaInsets();
   const [period, setPeriod] = useState<PeriodKind>('daily');
+  const [notifyOpen, setNotifyOpen] = useState(false);
+  const [cardModalOpen, setCardModalOpen] = useState(false);
   const today = localDateInJakarta();
 
   const categoryMap = useMemo(
@@ -44,171 +46,551 @@ export default function Home() {
     () => periodBudgetStatus(budgets, transactions, period, today),
     [budgets, transactions, period, today],
   );
+  const monthlyReport = useMemo(
+    () => buildPeriodReport(budgets, transactions, 'monthly', today),
+    [budgets, transactions, today],
+  );
+  const topCategories = monthlyReport.categoryBreakdown.slice(0, 3);
   const recent = transactions.slice(0, 5);
-  const badge = statusMeta[budgetStatus.status];
-  const clampedPct = Math.min(100, Math.max(0, Math.round(budgetStatus.percentage ?? 0)));
+
+  const initials = useMemo(() => {
+    const src = (user?.displayName || user?.email || 'DS').trim();
+    const parts = src.split(/\s+/);
+    if (parts.length >= 2) return (parts[0][0] + parts[1][0]).toUpperCase();
+    return src.slice(0, 2).toUpperCase();
+  }, [user]);
+
+  const hasAlert =
+    budgetStatus.status === 'warning' ||
+    budgetStatus.status === 'reached' ||
+    budgetStatus.status === 'exceeded' ||
+    pendingCount > 0;
+
+  const dotColor =
+    budgetStatus.status === 'exceeded' || budgetStatus.status === 'reached'
+      ? colors.danger
+      : budgetStatus.status === 'warning' || pendingCount > 0
+        ? colors.warning
+        : '#22C55E';
+
+  const cyclePeriod = () => {
+    setPeriod((prev) => (prev === 'daily' ? 'weekly' : prev === 'weekly' ? 'monthly' : 'daily'));
+  };
 
   return (
-    <Page title="DailySpend" subtitle="Ringkasan pengeluaran Anda">
-      <LinearGradient colors={[colors.ink, colors.primary]} style={styles.hero}>
-        <View style={styles.periodRow}>
-          {periodLabels.map((item) => {
-            const active = period === item.key;
-            return (
+    <View style={[styles.screen, dark && { backgroundColor: colors.ink }]}>
+      <ScrollView
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={styles.scrollContent}
+      >
+        <LinearGradient
+          colors={['#071A4B', '#1049B2', '#1E6BE0']}
+          start={{ x: 0.2, y: 0 }}
+          end={{ x: 0.8, y: 1 }}
+          style={[styles.hero, { paddingTop: top + 12 }]}
+        >
+          <View style={styles.topBar}>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Profil pengguna"
+              onPress={() => router.push('/settings')}
+              style={styles.avatar}
+            >
+              <Copy style={styles.avatarText}>{initials}</Copy>
+            </Pressable>
+
+            <View style={styles.periodPills}>
+              {periodLabels.map((item) => {
+                const active = period === item.key;
+                return (
+                  <Pressable
+                    key={item.key}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: active }}
+                    onPress={() => setPeriod(item.key)}
+                    style={[styles.periodPill, active && styles.periodPillActive]}
+                  >
+                    <Copy style={[styles.periodText, active && styles.periodTextActive]}>
+                      {item.label}
+                    </Copy>
+                  </Pressable>
+                );
+              })}
+            </View>
+
+            <View style={styles.rightActions}>
               <Pressable
-                key={item.key}
                 accessibilityRole="button"
-                accessibilityState={{ selected: active }}
-                onPress={() => setPeriod(item.key)}
-                style={[styles.periodChip, active && styles.periodChipActive]}
+                accessibilityLabel="Lihat kartu batik"
+                onPress={() => setCardModalOpen(true)}
+                style={styles.bellBtn}
               >
-                <Copy style={[styles.periodText, active && styles.periodTextActive]}>{item.label}</Copy>
+                <Eye size={19} color={colors.white} />
               </Pressable>
-            );
-          })}
-        </View>
-
-        <View style={styles.heroTop}>
-          <Wallet color={colors.mint} size={22} />
-          <Copy style={styles.heroBadge}>
-            {period === 'daily' ? 'Hari ini' : period === 'weekly' ? 'Minggu ini' : 'Bulan ini'}
-          </Copy>
-          <View style={[styles.statusBadge, { backgroundColor: badge.bg }]}>
-            <Copy style={[styles.statusText, { color: badge.fg }]}>{badge.label}</Copy>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Notifikasi"
+                onPress={() => setNotifyOpen(true)}
+                style={styles.bellBtn}
+              >
+                <Bell size={20} color={colors.white} />
+                <View style={[styles.bellDot, { backgroundColor: dotColor }]} />
+              </Pressable>
+            </View>
           </View>
-        </View>
 
-        <Copy style={styles.heroAmount}>{formatIDR(budgetStatus.spent)}</Copy>
+          <View style={styles.balanceCenter}>
+            <Copy style={styles.balanceLabel}>
+              {period === 'daily'
+                ? 'Pengeluaran Hari Ini'
+                : period === 'weekly'
+                  ? 'Pengeluaran Minggu Ini'
+                  : 'Pengeluaran Bulan Ini'}
+            </Copy>
+            <Copy style={styles.balanceAmount}>{formatIDR(budgetStatus.spent)}</Copy>
 
-        {budgetStatus.limit === null ? (
-          <View style={styles.unsetRow}>
-            <Copy style={styles.heroSub}>Batas pengeluaran: Belum diatur</Copy>
-            <Pressable accessibilityRole="button" onPress={() => router.push('/settings')} style={styles.setBudgetBtn}>
-              <Copy style={styles.setBudgetText}>Atur batas</Copy>
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => router.push('/settings')}
+              style={styles.statusPill}
+            >
+              <ArrowUpRight size={14} color="#BFDBFE" />
+              <Copy style={styles.statusPillText}>
+                {budgetStatus.limit === null
+                  ? 'Batas belum diatur'
+                  : `${Math.round(budgetStatus.percentage ?? 0)}% terpakai · Sisa ${formatIDR(budgetStatus.remaining ?? 0)}`}
+              </Copy>
             </Pressable>
           </View>
-        ) : (
-          <View style={styles.budgetDetails}>
-            <View style={styles.track}>
-              <View style={[styles.fill, { width: `${clampedPct}%`, backgroundColor: badge.bar }]} />
-            </View>
-            <View style={styles.budgetRow}>
-              <Copy style={styles.heroSub}>
-                Batas: {formatIDR(budgetStatus.limit)}
-                {budgetStatus.incomplete ? ' (sebagian hari)' : ''}
-              </Copy>
-              <Copy style={styles.heroSub}>
-                {Math.round(budgetStatus.percentage ?? 0)}% · Sisa{' '}
-                {formatIDR(budgetStatus.remaining ?? 0)}
-              </Copy>
-            </View>
-          </View>
-        )}
-      </LinearGradient>
 
-      <View style={styles.summaryRow}>
-        <View style={styles.summaryCard}>
-          <Copy style={styles.summaryLabel}>Minggu ini</Copy>
-          <Copy style={styles.summaryValue}>{formatIDR(totals.week)}</Copy>
-        </View>
-        <View style={styles.summaryCard}>
-          <Copy style={styles.summaryLabel}>Bulan ini</Copy>
-          <Copy style={styles.summaryValue}>{formatIDR(totals.month)}</Copy>
-        </View>
-      </View>
-
-      <Card title="Transaksi terbaru">
-        {loading && !transactions.length ? (
-          <Copy style={{ color: colors.muted }}>Memuat transaksi…</Copy>
-        ) : !recent.length ? (
-          <View style={{ gap: spacing.md }}>
-            <Copy style={{ color: colors.muted }}>Belum ada transaksi untuk ditampilkan.</Copy>
-            <Button label="Catat pengeluaran" onPress={openAddSheet} />
+          <View style={styles.stackWrap}>
+            <View style={[styles.stackLayer, styles.stackBack]} />
+            <View style={[styles.stackLayer, styles.stackMid]} />
+            <LinearGradient
+              colors={['rgba(255,255,255,0.22)', 'rgba(255,255,255,0.08)']}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 1 }}
+              style={styles.stackFront}
+            >
+              <View style={styles.cardRow}>
+                <View>
+                  <Copy style={styles.cardMeta}>Minggu Ini</Copy>
+                  <Copy style={styles.cardValue}>{formatIDR(totals.week)}</Copy>
+                </View>
+                <View style={{ alignItems: 'flex-end' }}>
+                  <Copy style={styles.cardMeta}>Bulan Ini</Copy>
+                  <Copy style={styles.cardValue}>{formatIDR(totals.month)}</Copy>
+                </View>
+              </View>
+              <View style={styles.cardFooter}>
+                <Copy style={styles.cardNumber}>
+                  {budgetStatus.limit !== null
+                    ? `Batas ${formatIDR(budgetStatus.limit)}`
+                    : 'DailySpend · Offline-First'}
+                </Copy>
+                <View style={styles.cardBrand}>
+                  <Wallet size={15} color="#DBEAFE" />
+                  <Copy style={styles.cardBrandText}>IDR</Copy>
+                </View>
+              </View>
+            </LinearGradient>
           </View>
-        ) : (
-          <View style={styles.list}>
-            {recent.map((tx) => {
-              const cat = categoryMap.get(tx.category_id);
-              return (
-                <Pressable
-                  key={tx.id}
-                  accessibilityRole="button"
-                  onPress={() => openEditSheet(tx)}
-                  style={styles.txRow}
-                >
-                  <View style={[styles.dot, { backgroundColor: cat?.color ?? colors.muted }]} />
-                  <View style={styles.txMeta}>
-                    <Copy style={styles.txCategory}>{cat?.name ?? 'Lainnya'}</Copy>
-                    <Copy style={styles.txSub} numberOfLines={1}>
-                      {tx.local_date}
-                      {tx.note ? ` · ${tx.note}` : ''}
+        </LinearGradient>
+
+        <View style={styles.actionRow}>
+          <Pressable
+            accessibilityRole="button"
+            onPress={openAddSheet}
+            style={[styles.actionPill, dark && styles.surfaceDark]}
+          >
+            <ArrowUpRight size={17} color={dark ? colors.white : colors.ink} />
+            <Copy style={[styles.actionText, dark && { color: colors.white }]}>Catat</Copy>
+          </Pressable>
+
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Ganti periode"
+            onPress={cyclePeriod}
+            style={[styles.actionCircle, dark && styles.surfaceDark]}
+          >
+            <ArrowUpDown size={17} color={dark ? colors.white : colors.ink} />
+          </Pressable>
+
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => router.push('/settings')}
+            style={[styles.actionPill, dark && styles.surfaceDark]}
+          >
+            <ArrowDownRight size={17} color={dark ? colors.white : colors.ink} />
+            <Copy style={[styles.actionText, dark && { color: colors.white }]}>Atur Batas</Copy>
+          </Pressable>
+        </View>
+
+        <View style={styles.section}>
+          <View style={styles.sectionHeader}>
+            <Copy accessibilityRole="header" style={[styles.sectionTitle, dark && { color: colors.white }]}>
+              Transaksi Terbaru
+            </Copy>
+            <Pressable accessibilityRole="button" onPress={() => router.push('/history')}>
+              <Copy style={[styles.viewAll, dark && { color: '#94A3B8' }]}>Lihat semua</Copy>
+            </Pressable>
+          </View>
+
+          {loading && !transactions.length ? (
+            <Copy style={{ color: colors.muted }}>Memuat transaksi…</Copy>
+          ) : !recent.length ? (
+            <View style={[styles.emptyBox, dark && styles.surfaceDark]}>
+              <Copy style={{ color: dark ? '#94A3B8' : colors.muted }}>
+                Belum ada transaksi untuk ditampilkan.
+              </Copy>
+              <Button label="Catat pengeluaran" onPress={openAddSheet} />
+            </View>
+          ) : (
+            <View style={styles.txList}>
+              {recent.map((tx) => {
+                const cat = categoryMap.get(tx.category_id);
+                return (
+                  <Pressable
+                    key={tx.id}
+                    accessibilityRole="button"
+                    onPress={() => openEditSheet(tx)}
+                    style={styles.txRow}
+                  >
+                    <View style={[styles.txAvatar, dark && styles.surfaceDark]}>
+                      <View style={[styles.txDot, { backgroundColor: cat?.color ?? colors.primary }]} />
+                    </View>
+                    <View style={styles.txMeta}>
+                      <Copy style={[styles.txName, dark && { color: colors.white }]}>
+                        {cat?.name ?? 'Lainnya'}
+                      </Copy>
+                      <Copy style={[styles.txSub, dark && { color: '#94A3B8' }]} numberOfLines={1}>
+                        {tx.local_date}
+                        {tx.note ? ` · ${tx.note}` : ''}
+                      </Copy>
+                    </View>
+                    <Copy style={[styles.txAmount, dark && { color: colors.white }]}>
+                      -{formatIDR(tx.amount)}
                     </Copy>
+                  </Pressable>
+                );
+              })}
+            </View>
+          )}
+        </View>
+
+        {topCategories.length > 0 && (
+          <View style={styles.section}>
+            <View style={styles.sectionHeader}>
+              <Copy accessibilityRole="header" style={[styles.sectionTitle, dark && { color: colors.white }]}>
+                Kategori Teratas Bulan Ini
+              </Copy>
+              <Pressable accessibilityRole="button" onPress={() => router.push('/statistics')}>
+                <Copy style={[styles.viewAll, dark && { color: '#94A3B8' }]}>Detail</Copy>
+              </Pressable>
+            </View>
+            <View style={[styles.insightCard, dark && styles.surfaceDark]}>
+              {topCategories.map((item) => {
+                const cat = categoryMap.get(item.categoryId);
+                const barColor = cat?.color ?? colors.primary;
+                return (
+                  <View key={item.categoryId} style={styles.topCatRow}>
+                    <View style={styles.topCatHeader}>
+                      <View style={styles.topCatNameRow}>
+                        <View style={[styles.txDot, { backgroundColor: barColor }]} />
+                        <Copy style={[styles.topCatName, dark && { color: colors.white }]}>
+                          {cat?.name ?? 'Lainnya'}
+                        </Copy>
+                      </View>
+                      <Copy style={[styles.topCatVal, dark && { color: colors.white }]}>
+                        {formatIDR(item.amount)} · {item.percentage}%
+                      </Copy>
+                    </View>
+                    <View style={[styles.topCatTrack, dark && { backgroundColor: '#334155' }]}>
+                      <View style={[styles.topCatFill, { width: `${item.percentage}%`, backgroundColor: barColor }]} />
+                    </View>
                   </View>
-                  <Copy style={styles.txAmount}>{formatIDR(tx.amount)}</Copy>
-                </Pressable>
-              );
-            })}
+                );
+              })}
+            </View>
           </View>
         )}
-      </Card>
-    </Page>
+
+        <View style={styles.section}>
+          <View style={[styles.tipCard, dark && styles.surfaceDark]}>
+            <View style={styles.tipHeader}>
+              <Copy style={[styles.tipTitle, dark && { color: colors.white }]}>Insight Pengeluaran</Copy>
+              <Copy style={[styles.tipAvg, { color: dark ? '#93C5FD' : colors.primary }]}>
+                Rata-rata {formatIDR(monthlyReport.dailyAverage)}/hari
+              </Copy>
+            </View>
+            <Copy style={{ color: dark ? '#94A3B8' : colors.muted, fontSize: 13, lineHeight: 19 }}>
+              {budgetStatus.limit === null
+                ? 'Atur batas harian di Pengaturan agar sistem bisa memberi peringatan otomatis saat mendekati limit.'
+                : budgetStatus.status === 'exceeded'
+                  ? `Pengeluaran periode ini melebihi batas sebesar ${formatIDR(Math.abs(budgetStatus.remaining ?? 0))}.`
+                  : `Sisa batas periode ini ${formatIDR(budgetStatus.remaining ?? 0)} (${Math.max(0, 100 - Math.round(budgetStatus.percentage ?? 0))}% tersisa).`}
+            </Copy>
+          </View>
+        </View>
+      </ScrollView>
+
+      <Modal transparent visible={notifyOpen} animationType="fade" onRequestClose={() => setNotifyOpen(false)}>
+        <View style={styles.modalBackdrop}>
+          <View style={[styles.modalCard, dark && styles.surfaceDark]}>
+            <Copy accessibilityRole="header" style={[styles.modalTitle, dark && { color: colors.white }]}>
+              Notifikasi & Status
+            </Copy>
+            <View style={styles.notifyItem}>
+              <Copy style={[styles.notifyLabel, dark && { color: colors.white }]}>Status Batas Harian</Copy>
+              <Copy style={{ color: dark ? '#94A3B8' : colors.muted, fontSize: 13 }}>
+                {budgetStatus.limit === null
+                  ? 'Batas harian belum diatur. Ketuk Atur Batas untuk menetapkan limit.'
+                  : budgetStatus.status === 'exceeded'
+                    ? `Melebihi batas (${Math.round(budgetStatus.percentage ?? 0)}%). Sisa ${formatIDR(budgetStatus.remaining ?? 0)}.`
+                    : budgetStatus.status === 'reached'
+                      ? 'Batas harian tepat tercapai (100%).'
+                      : budgetStatus.status === 'warning'
+                        ? `Mendekati batas harian (${Math.round(budgetStatus.percentage ?? 0)}%).`
+                        : `Aman (${Math.round(budgetStatus.percentage ?? 0)}% terpakai).`}
+              </Copy>
+            </View>
+            <View style={styles.notifyItem}>
+              <Copy style={[styles.notifyLabel, dark && { color: colors.white }]}>Sinkronisasi Cloud</Copy>
+              <Copy style={{ color: dark ? '#94A3B8' : colors.muted, fontSize: 13 }}>
+                {pendingCount > 0
+                  ? `${pendingCount} data tersimpan di perangkat menunggu sinkronisasi.`
+                  : hasAlert
+                    ? 'Data tersinkronisasi.'
+                    : 'Semua data aman dan tersinkronisasi.'}
+              </Copy>
+            </View>
+            <Button label="Tutup" secondary onPress={() => setNotifyOpen(false)} />
+          </View>
+        </View>
+      </Modal>
+
+      <BatikCardModal
+        visible={cardModalOpen}
+        onClose={() => setCardModalOpen(false)}
+        ownerName={user?.displayName?.trim() || user?.email?.split('@')[0] || 'Pengguna DailySpend'}
+        periodLabel={period === 'daily' ? 'Harian' : period === 'weekly' ? 'Mingguan' : 'Bulanan'}
+        activeMonth={today.slice(0, 7)}
+        headlineLabel={
+          budgetStatus.limit !== null
+            ? 'Sisa Batas Periode'
+            : period === 'daily'
+              ? 'Pengeluaran Hari Ini'
+              : period === 'weekly'
+                ? 'Pengeluaran Minggu Ini'
+                : 'Pengeluaran Bulan Ini'
+        }
+        headlineAmount={budgetStatus.limit !== null ? (budgetStatus.remaining ?? 0) : budgetStatus.spent}
+        limitAmount={budgetStatus.limit}
+        todayTotal={totals.today}
+        weekTotal={totals.week}
+        monthTotal={totals.month}
+        dark={dark}
+      />
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  hero: { borderRadius: radius.lg, padding: spacing.xl, gap: spacing.sm },
-  periodRow: { flexDirection: 'row', gap: spacing.xs, marginBottom: spacing.xs },
-  periodChip: {
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: radius.sm,
+  screen: { flex: 1, backgroundColor: colors.background },
+  scrollContent: { paddingBottom: 110, gap: spacing.lg },
+  hero: {
+    paddingHorizontal: spacing.xl,
+    paddingBottom: 0,
+    borderBottomLeftRadius: 34,
+    borderBottomRightRadius: 34,
+    overflow: 'hidden',
+    gap: spacing.lg,
+  },
+  topBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing.sm,
+  },
+  avatar: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: 'rgba(255,255,255,0.2)',
+    borderWidth: 1.5,
+    borderColor: 'rgba(255,255,255,0.35)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  avatarText: { color: colors.white, fontFamily: font.bold, fontSize: 14 },
+  periodPills: {
+    flexDirection: 'row',
     backgroundColor: 'rgba(255,255,255,0.12)',
+    borderRadius: 20,
+    padding: 3,
+    gap: 2,
   },
-  periodChipActive: { backgroundColor: colors.mint },
-  periodText: { color: colors.mint, fontSize: 12, fontFamily: font.semibold },
-  periodTextActive: { color: colors.primary },
-  heroTop: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, flexWrap: 'wrap' },
-  heroBadge: { color: colors.mint, fontFamily: font.semibold, flex: 1 },
-  statusBadge: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: radius.sm },
-  statusText: { fontSize: 11, fontFamily: font.bold },
-  heroAmount: { color: colors.white, fontSize: 30, fontFamily: font.bold },
-  heroSub: { color: '#E2E8F0', fontSize: 13 },
-  unsetRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm },
-  setBudgetBtn: {
-    backgroundColor: colors.mint,
-    paddingHorizontal: 12,
+  periodPill: { paddingHorizontal: 10, paddingVertical: 5, borderRadius: 16 },
+  periodPillActive: { backgroundColor: colors.white },
+  periodText: { color: '#DBEAFE', fontSize: 11, fontFamily: font.semibold },
+  periodTextActive: { color: colors.primary, fontFamily: font.bold },
+  rightActions: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  bellBtn: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: 'rgba(255,255,255,0.14)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  bellDot: {
+    position: 'absolute',
+    top: 9,
+    right: 9,
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+    borderWidth: 1.5,
+    borderColor: '#0B2D78',
+  },
+  balanceCenter: { alignItems: 'center', gap: spacing.sm, paddingTop: spacing.xs },
+  balanceLabel: { color: '#BFDBFE', fontSize: 14, fontFamily: font.semibold },
+  balanceAmount: { color: colors.white, fontSize: 36, fontFamily: font.bold, letterSpacing: -0.8 },
+  statusPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: 'rgba(255,255,255,0.14)',
+    paddingHorizontal: 14,
     paddingVertical: 6,
-    borderRadius: radius.sm,
+    borderRadius: 20,
   },
-  setBudgetText: { color: colors.primary, fontFamily: font.bold, fontSize: 12 },
-  budgetDetails: { gap: spacing.xs },
-  track: { height: 8, borderRadius: 4, backgroundColor: 'rgba(255,255,255,0.2)', overflow: 'hidden' },
-  fill: { height: 8, borderRadius: 4 },
-  budgetRow: { flexDirection: 'row', justifyContent: 'space-between', flexWrap: 'wrap', gap: spacing.xs },
-  summaryRow: { flexDirection: 'row', gap: spacing.md },
-  summaryCard: {
+  statusPillText: { color: colors.white, fontSize: 12, fontFamily: font.semibold },
+  stackWrap: { marginTop: spacing.sm, alignItems: 'center' },
+  stackLayer: {
+    height: 10,
+    borderTopLeftRadius: 18,
+    borderTopRightRadius: 18,
+    backgroundColor: 'rgba(255,255,255,0.16)',
+  },
+  stackBack: { width: '78%', opacity: 0.65 },
+  stackMid: { width: '88%', marginTop: -3, opacity: 0.85 },
+  stackFront: {
+    width: '100%',
+    marginTop: -3,
+    borderTopLeftRadius: 22,
+    borderTopRightRadius: 22,
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.lg,
+    borderTopWidth: 1,
+    borderColor: 'rgba(255,255,255,0.32)',
+    gap: spacing.lg,
+  },
+  cardRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  cardMeta: { color: '#BFDBFE', fontSize: 11, fontFamily: font.semibold },
+  cardValue: { color: colors.white, fontSize: 17, fontFamily: font.bold },
+  cardFooter: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  cardNumber: { color: '#E2E8F0', fontSize: 12, fontFamily: font.semibold },
+  cardBrand: { flexDirection: 'row', alignItems: 'center', gap: 5 },
+  cardBrandText: { color: colors.white, fontFamily: font.bold, fontSize: 14, letterSpacing: 1 },
+  actionRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: spacing.xl,
+    gap: spacing.sm,
+  },
+  actionPill: {
     flex: 1,
-    padding: spacing.lg,
-    borderRadius: radius.md,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    height: 48,
+    borderRadius: 24,
+    backgroundColor: '#E9ECF2',
+  },
+  actionCircle: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    backgroundColor: '#E9ECF2',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  actionText: { fontFamily: font.bold, fontSize: 14, color: colors.ink },
+  surfaceDark: { backgroundColor: '#1E293B', borderColor: '#334155', borderWidth: 1 },
+  section: { paddingHorizontal: spacing.xl, gap: spacing.md },
+  sectionHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  sectionTitle: { fontFamily: font.bold, fontSize: 19, color: colors.ink },
+  viewAll: { fontFamily: font.semibold, fontSize: 13, color: colors.muted },
+  emptyBox: {
     backgroundColor: colors.white,
+    borderRadius: radius.md,
+    padding: spacing.lg,
+    gap: spacing.md,
     borderWidth: 1,
     borderColor: '#E2E8F0',
-    gap: spacing.xs,
   },
-  summaryLabel: { color: colors.muted, fontSize: 13, fontFamily: font.semibold },
-  summaryValue: { color: colors.ink, fontSize: 18, fontFamily: font.bold },
-  list: { gap: spacing.sm },
+  txList: { gap: spacing.sm },
   txRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.md,
-    paddingVertical: spacing.sm,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: '#E2E8F0',
+    paddingVertical: 6,
   },
-  dot: { width: 10, height: 10, borderRadius: 5 },
+  txAvatar: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: '#E9ECF2',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  txDot: { width: 14, height: 14, borderRadius: 7 },
   txMeta: { flex: 1, gap: 2 },
-  txCategory: { fontFamily: font.semibold, fontSize: 15 },
-  txSub: { color: colors.muted, fontSize: 12 },
-  txAmount: { fontFamily: font.bold, color: colors.ink, fontSize: 15 },
+  txName: { fontFamily: font.bold, fontSize: 15, color: colors.ink },
+  txSub: { fontSize: 12, color: colors.muted },
+  txAmount: { fontFamily: font.bold, fontSize: 15, color: colors.ink },
+  insightCard: {
+    backgroundColor: colors.white,
+    borderRadius: radius.md,
+    padding: spacing.lg,
+    gap: spacing.md,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+  },
+  topCatRow: { gap: 6 },
+  topCatHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: spacing.sm },
+  topCatNameRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  topCatName: { fontFamily: font.semibold, fontSize: 14, color: colors.ink },
+  topCatVal: { fontFamily: font.bold, fontSize: 13, color: colors.ink },
+  topCatTrack: { height: 7, borderRadius: 4, backgroundColor: '#E2E8F0', overflow: 'hidden' },
+  topCatFill: { height: 7, borderRadius: 4 },
+  tipCard: {
+    backgroundColor: '#EEF2FF',
+    borderRadius: radius.md,
+    padding: spacing.lg,
+    gap: 6,
+    borderWidth: 1,
+    borderColor: '#C7D2FE',
+  },
+  tipHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: spacing.sm },
+  tipTitle: { fontFamily: font.bold, fontSize: 14, color: colors.ink },
+  tipAvg: { fontFamily: font.bold, fontSize: 12 },
+  modalBackdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(15, 23, 42, 0.5)',
+    justifyContent: 'center',
+    padding: spacing.xl,
+  },
+  modalCard: {
+    backgroundColor: colors.white,
+    borderRadius: radius.lg,
+    padding: spacing.xl,
+    gap: spacing.md,
+  },
+  modalTitle: { fontFamily: font.bold, fontSize: 20, color: colors.ink },
+  notifyItem: { gap: 4 },
+  notifyLabel: { fontFamily: font.bold, fontSize: 14, color: colors.ink },
 });

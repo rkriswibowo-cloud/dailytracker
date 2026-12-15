@@ -1,93 +1,91 @@
 import { LinearGradient } from 'expo-linear-gradient';
 import { router, Tabs } from 'expo-router';
-import ChartNoAxesCombined from 'lucide-react-native/icons/chart-no-axes-combined';
+import ChartPie from 'lucide-react-native/icons/chart-pie';
 import House from 'lucide-react-native/icons/house';
 import List from 'lucide-react-native/icons/list';
 import Plus from 'lucide-react-native/icons/plus';
 import Settings from 'lucide-react-native/icons/settings';
 import { useState, type ComponentProps } from 'react';
-import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppLockGate } from '../../src/features/auth/AppLockGate';
 import { TransactionSheet } from '../../src/features/transactions/TransactionSheet';
 import { useFinanceStore } from '../../src/stores/finance';
 import { usePreferences } from '../../src/stores/preferences';
-import { colors, font } from '../../src/theme/tokens';
+import { colors } from '../../src/theme/tokens';
 
 type BottomTabBarProps = Parameters<NonNullable<ComponentProps<typeof Tabs>['tabBar']>>[0];
 
-function CenterTabBar({ state, descriptors }: BottomTabBarProps) {
+function FloatingPillTabBar({ state, descriptors }: BottomTabBarProps) {
   const { bottom } = useSafeAreaInsets();
   const openAddSheet = useFinanceStore((s) => s.openAddSheet);
   const dark = usePreferences((s) => s.theme === 'dark');
   const [fabPressed, setFabPressed] = useState(false);
 
-  const barBg = dark ? '#1E293B' : colors.white;
-  const barBorder = dark ? '#334155' : '#E2E8F0';
-  const activeColor = dark ? colors.secondary : colors.primary;
-  const inactiveColor = dark ? '#94A3B8' : colors.muted;
-
-  const bottomPad = Platform.OS === 'android' ? Math.max(bottom, 28) : Math.max(bottom, 14);
+  const bottomOffset = Platform.OS === 'android' ? Math.max(bottom, 22) : Math.max(bottom, 16);
+  const pillBg = dark ? '#1E293B' : '#EAECEF';
+  const ringBg = dark ? colors.ink : colors.background;
+  const activeCircleBg = dark ? colors.primary : colors.ink;
+  const inactiveColor = dark ? '#94A3B8' : '#1E293B';
 
   return (
-    <View
-      style={[
-        styles.barOuter,
-        {
-          backgroundColor: barBg,
-          borderTopColor: barBorder,
-          paddingBottom: bottomPad,
-        },
-      ]}
-    >
-      <View style={styles.barRow}>
+    <View pointerEvents="box-none" style={[styles.wrap, { bottom: bottomOffset }]}>
+      <View
+        style={[
+          styles.pill,
+          {
+            backgroundColor: pillBg,
+            borderColor: dark ? '#334155' : 'rgba(255,255,255,0.85)',
+          },
+        ]}
+      >
         {state.routes.map((route, index) => {
           const { options } = descriptors[route.key];
           const label = options.title ?? route.name;
-          const isFocused = state.index === index;
+          const isAdd = route.name === 'add';
 
-          if (route.name === 'add') {
+          if (isAdd) {
             return (
-              <View key={route.key} style={styles.centerSlot}>
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel="Tambah pengeluaran"
-                  onPress={openAddSheet}
-                  onPressIn={() => setFabPressed(true)}
-                  onPressOut={() => setFabPressed(false)}
-                  style={[
-                    styles.fabWrap,
-                    { borderColor: barBg },
-                    fabPressed && styles.fabPressed,
-                  ]}
+              <Pressable
+                key={route.key}
+                accessibilityRole="button"
+                accessibilityLabel="Tambah pengeluaran"
+                onPress={openAddSheet}
+                onPressIn={() => setFabPressed(true)}
+                onPressOut={() => setFabPressed(false)}
+                style={[
+                  styles.centerFab,
+                  { borderColor: ringBg },
+                  fabPressed && styles.centerFabPressed,
+                ]}
+              >
+                <LinearGradient
+                  colors={['#2563EB', '#0A1E4D']}
+                  start={{ x: 0.2, y: 0 }}
+                  end={{ x: 0.8, y: 1 }}
+                  style={styles.centerFabGradient}
                 >
-                  <LinearGradient
-                    colors={['#10B981', '#064E3B']}
-                    start={{ x: 0.2, y: 0 }}
-                    end={{ x: 0.8, y: 1 }}
-                    style={styles.fabGradient}
-                  >
-                    <Plus color={colors.white} size={26} strokeWidth={2.6} />
-                  </LinearGradient>
-                </Pressable>
-                <Text style={[styles.tabLabel, { color: activeColor, fontFamily: font.bold }]} numberOfLines={1}>
-                  Tambah
-                </Text>
-              </View>
+                  <Plus color={colors.white} size={27} strokeWidth={2.6} />
+                </LinearGradient>
+              </Pressable>
             );
           }
 
-          const iconColor = isFocused ? activeColor : inactiveColor;
+          const isFocused = state.index === index;
+          const iconColor = isFocused ? colors.white : inactiveColor;
+
           const renderIcon = () => {
-            if (route.name === 'index') return <House color={iconColor} size={20} />;
-            if (route.name === 'history') return <List color={iconColor} size={20} />;
-            if (route.name === 'statistics') return <ChartNoAxesCombined color={iconColor} size={20} />;
-            return <Settings color={iconColor} size={20} />;
+            if (route.name === 'index') return <House color={iconColor} size={21} />;
+            if (route.name === 'history') return <List color={iconColor} size={21} />;
+            if (route.name === 'statistics') return <ChartPie color={iconColor} size={21} />;
+            return <Settings color={iconColor} size={21} />;
           };
 
           const onPress = () => {
             if (!isFocused) {
-              router.navigate(route.name === 'index' ? '/(tabs)' : (`/(tabs)/${route.name}` as '/(tabs)/history'));
+              router.navigate(
+                route.name === 'index' ? '/(tabs)' : (`/(tabs)/${route.name}` as '/(tabs)/history'),
+              );
             }
           };
 
@@ -98,25 +96,12 @@ function CenterTabBar({ state, descriptors }: BottomTabBarProps) {
               accessibilityState={isFocused ? { selected: true } : {}}
               accessibilityLabel={label}
               onPress={onPress}
-              style={styles.tabItem}
+              style={[
+                styles.circleBtn,
+                isFocused && { backgroundColor: activeCircleBg },
+              ]}
             >
-              <View
-                style={[
-                  styles.iconPill,
-                  isFocused && { backgroundColor: dark ? 'rgba(16, 185, 129, 0.16)' : colors.mint },
-                ]}
-              >
-                {renderIcon()}
-              </View>
-              <Text
-                style={[
-                  styles.tabLabel,
-                  { color: iconColor, fontFamily: isFocused ? font.bold : font.semibold },
-                ]}
-                numberOfLines={1}
-              >
-                {label}
-              </Text>
+              {renderIcon()}
             </Pressable>
           );
         })}
@@ -133,7 +118,7 @@ export default function TabsLayout() {
       <View style={styles.root}>
         <View style={styles.root} importantForAccessibility={sheetOpen ? 'no-hide-descendants' : 'auto'}>
           <Tabs
-            tabBar={(props) => <CenterTabBar {...props} />}
+            tabBar={(props) => <FloatingPillTabBar {...props} />}
             screenOptions={{ headerShown: false }}
           >
             <Tabs.Screen name="index" options={{ title: 'Home' }} />
@@ -150,71 +135,59 @@ export default function TabsLayout() {
 }
 
 const styles = StyleSheet.create({
-  root: {
-    flex: 1,
-  },
-  barOuter: {
-    flexGrow: 0,
-    flexShrink: 0,
-    borderTopWidth: 1,
-    paddingTop: 6,
-    overflow: 'visible',
-  },
-  barRow: {
-    flexDirection: 'row',
-    alignItems: 'flex-end',
-    justifyContent: 'space-around',
-    paddingHorizontal: 6,
-    minHeight: 60,
-    overflow: 'visible',
-  },
-  tabItem: {
-    flex: 1,
+  root: { flex: 1 },
+  wrap: {
+    position: 'absolute',
+    left: 20,
+    right: 20,
     alignItems: 'center',
-    justifyContent: 'flex-end',
-    gap: 3,
-    minHeight: 54,
-    paddingBottom: 2,
+    overflow: 'visible',
   },
-  iconPill: {
-    paddingHorizontal: 14,
-    paddingVertical: 4,
-    borderRadius: 16,
+  pill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    width: '100%',
+    maxWidth: 370,
+    borderRadius: 34,
+    borderWidth: 1,
+    paddingHorizontal: 8,
+    paddingVertical: 6,
+    elevation: 10,
+    shadowColor: '#0F172A',
+    shadowOffset: { width: 0, height: 8 },
+    shadowOpacity: 0.14,
+    shadowRadius: 16,
+    overflow: 'visible',
+  },
+  circleBtn: {
+    width: 46,
+    height: 46,
+    borderRadius: 23,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  tabLabel: {
-    fontSize: 11,
-  },
-  centerSlot: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'flex-end',
-    gap: 3,
-    minHeight: 54,
-    paddingBottom: 2,
-    overflow: 'visible',
-  },
-  fabWrap: {
-    width: 56,
-    height: 56,
-    borderRadius: 28,
+  centerFab: {
+    width: 60,
+    height: 60,
+    borderRadius: 30,
     borderWidth: 3,
-    marginTop: -26,
-    elevation: 8,
+    marginTop: -22,
+    marginBottom: -4,
+    elevation: 12,
     shadowColor: colors.primary,
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.35,
-    shadowRadius: 8,
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.38,
+    shadowRadius: 10,
     overflow: 'hidden',
   },
-  fabPressed: {
+  centerFabPressed: {
     transform: [{ scale: 0.94 }],
   },
-  fabGradient: {
-    width: 50,
-    height: 50,
-    borderRadius: 25,
+  centerFabGradient: {
+    width: 54,
+    height: 54,
+    borderRadius: 27,
     alignItems: 'center',
     justifyContent: 'center',
     borderTopWidth: 1.5,

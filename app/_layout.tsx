@@ -5,16 +5,22 @@ import { PlusJakartaSans_600SemiBold } from '@expo-google-fonts/plus-jakarta-san
 import { PlusJakartaSans_700Bold } from '@expo-google-fonts/plus-jakarta-sans/700Bold';
 import { useFonts } from 'expo-font';
 import { Stack } from 'expo-router';
+import { useEffect } from 'react';
 import { StatusBar } from 'react-native';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppToast } from '../src/components/ui/AppToast';
 import { Splash } from '../src/components/ui/Splash';
 import { SessionProvider, useSession } from '../src/features/auth/session';
 import { sessionRoute } from '../src/features/auth/session-route';
+import { usePreferences } from '../src/stores/preferences';
 
 function Routes() {
   const route = sessionRoute(useSession());
   const insets = useSafeAreaInsets();
+  const hydrate = usePreferences((s) => s.hydrate);
+  useEffect(() => {
+    void hydrate();
+  }, [hydrate]);
   const [fontsLoaded, fontError] = useFonts({
     JakartaRegular: PlusJakartaSans_400Regular,
     JakartaSemibold: PlusJakartaSans_600SemiBold,

@@ -29,3 +29,15 @@ export function localDateInJakarta(date = new Date()): string {
   const day = parts.find((p) => p.type === 'day')?.value ?? '01';
   return `${year}-${month}-${day}`;
 }
+
+export function normalizeYMD(raw: unknown, fallback = localDateInJakarta()): string {
+  if (typeof raw !== 'string') return fallback;
+  const trimmed = raw.trim();
+  if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) return trimmed;
+  if (/^\d{4}-\d{2}-\d{2}T/.test(trimmed)) {
+    const parsed = new Date(trimmed);
+    if (!Number.isNaN(parsed.getTime())) return localDateInJakarta(parsed);
+    return trimmed.slice(0, 10);
+  }
+  return fallback;
+}
