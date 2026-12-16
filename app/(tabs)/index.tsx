@@ -6,8 +6,9 @@ import ArrowUpRight from 'lucide-react-native/icons/arrow-up-right';
 import Bell from 'lucide-react-native/icons/bell';
 import Eye from 'lucide-react-native/icons/eye';
 import Wallet from 'lucide-react-native/icons/wallet';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import Animated, { useAnimatedStyle, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BatikCardModal } from '../../src/components/finance/BatikCardModal';
 import { Button, Copy } from '../../src/components/ui/ui';
@@ -24,6 +25,8 @@ const periodLabels: { key: PeriodKind; label: string }[] = [
   { key: 'weekly', label: 'Mingguan' },
   { key: 'monthly', label: 'Bulanan' },
 ];
+
+const periodOrder: Record<PeriodKind, number> = { daily: 0, weekly: 1, monthly: 2 };
 
 export default function Home() {
   const { user } = useSession();
@@ -46,12 +49,17 @@ export default function Home() {
     () => periodBudgetStatus(budgets, transactions, period, today),
     [budgets, transactions, period, today],
   );
+  const dailyStatus = useMemo(
+    () => periodBudgetStatus(budgets, transactions, 'daily', today),
+    [budgets, transactions, today],
+  );
+  const isOverDailyLimit = dailyStatus.status === 'exceeded';
   const monthlyReport = useMemo(
     () => buildPeriodReport(budgets, transactions, 'monthly', today),
     [budgets, transactions, today],
   );
   const topCategories = monthlyReport.categoryBreakdown.slice(0, 3);
-  const recent = transactions.slice(0, 5);
+  const recent = transactions.slice(0, 3);
 
   const initials = useMemo(() => {
     const src = (user?.displayName || user?.email || 'DS').trim();
@@ -77,6 +85,30 @@ export default function Home() {
     setPeriod((prev) => (prev === 'daily' ? 'weekly' : prev === 'weekly' ? 'monthly' : 'daily'));
   };
 
+  const prevPeriodRef = useRef<PeriodKind>(period);
+  const rollY = useSharedValue(0);
+  const rollScale = useSharedValue(1);
+  const rollOpacity = useSharedValue(1);
+
+  useEffect(() => {
+    const prev = prevPeriodRef.current;
+    if (prev === period) return;
+    const forward = periodOrder[period] > periodOrder[prev] || (prev === 'monthly' && period === 'daily');
+    prevPeriodRef.current = period;
+    rollY.value = forward ? -16 : 16;
+    rollScale.value = 0.94;
+    rollOpacity.value = 0.55;
+    rollY.value = withSpring(0, { damping: 16, stiffness: 210 });
+    rollScale.value = withSpring(1, { damping: 16, stiffness: 210 });
+    rollOpacity.value = withTiming(1, { duration: 220 });
+  }, [period, rollY, rollScale, rollOpacity]);
+
+  const cardRollStyle = useAnimatedStyle(() => ({
+    width: '100%',
+    opacity: rollOpacity.value,
+    transform: [{ translateY: rollY.value }, { scale: rollScale.value }],
+  }));
+
   return (
     <View style={[styles.screen, dark && { backgroundColor: colors.ink }]}>
       <ScrollView
@@ -84,7 +116,11 @@ export default function Home() {
         contentContainerStyle={styles.scrollContent}
       >
         <LinearGradient
-          colors={['#071A4B', '#1049B2', '#1E6BE0']}
+          colors={
+            isOverDailyLimit
+              ? ['#7F1D1D', '#B91C1C', '#DC2626']
+              : ['#071A4B', '#1049B2', '#1E6BE0']
+          }
           start={{ x: 0.2, y: 0 }}
           end={{ x: 0.8, y: 1 }}
           style={[styles.hero, { paddingTop: top + 12 }]}
@@ -163,38 +199,57 @@ export default function Home() {
             </Pressable>
           </View>
 
-          <View style={styles.stackWrap}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Ganti periode kartu ringkasan"
+            onPress={cyclePeriod}
+            style={styles.stackWrap}
+          >
             <View style={[styles.stackLayer, styles.stackBack]} />
             <View style={[styles.stackLayer, styles.stackMid]} />
-            <LinearGradient
-              colors={['rgba(255,255,255,0.22)', 'rgba(255,255,255,0.08)']}
-              start={{ x: 0, y: 0 }}
-              end={{ x: 1, y: 1 }}
-              style={styles.stackFront}
-            >
-              <View style={styles.cardRow}>
-                <View>
-                  <Copy style={styles.cardMeta}>Minggu Ini</Copy>
-                  <Copy style={styles.cardValue}>{formatIDR(totals.week)}</Copy>
+            <Animated.View style={cardRollStyle}>
+              <LinearGradient
+                colors={['rgba(255,255,255,0.22)', 'rgba(255,255,255,0.08)']}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 1, y: 1 }}
+                style={styles.stackFront}
+              >
+                <View style={styles.cardRow}>
+                  <View>
+                    <Copy style={styles.cardMeta}>
+                      {period === 'daily' ? 'Hari Ini' : period === 'weekly' ? 'Minggu Ini' : 'Bulan Ini'}
+                    </Copy>
+                    <Copy style={styles.cardValue}>
+                      {formatIDR(
+                        period === 'daily' ? totals.today : period === 'weekly' ? totals.week : totals.month,
+                      )}
+                    </Copy>
+                  </View>
+                  <View style={{ alignItems: 'flex-end' }}>
+                    <Copy style={styles.cardMeta}>
+                      {period === 'daily' ? 'Minggu Ini' : period === 'weekly' ? 'Hari Ini' : 'Minggu Ini'}
+                    </Copy>
+                    <Copy style={styles.cardValue}>
+                      {formatIDR(
+                        period === 'daily' ? totals.week : period === 'weekly' ? totals.today : totals.week,
+                      )}
+                    </Copy>
+                  </View>
                 </View>
-                <View style={{ alignItems: 'flex-end' }}>
-                  <Copy style={styles.cardMeta}>Bulan Ini</Copy>
-                  <Copy style={styles.cardValue}>{formatIDR(totals.month)}</Copy>
+                <View style={styles.cardFooter}>
+                  <Copy style={styles.cardNumber}>
+                    {budgetStatus.limit !== null
+                      ? `Batas ${period === 'daily' ? 'Harian' : period === 'weekly' ? 'Mingguan' : 'Bulanan'} ${formatIDR(budgetStatus.limit)}`
+                      : `DailySpend · ${period === 'daily' ? 'Harian' : period === 'weekly' ? 'Mingguan' : 'Bulanan'}`}
+                  </Copy>
+                  <View style={styles.cardBrand}>
+                    <Wallet size={15} color="#DBEAFE" />
+                    <Copy style={styles.cardBrandText}>IDR</Copy>
+                  </View>
                 </View>
-              </View>
-              <View style={styles.cardFooter}>
-                <Copy style={styles.cardNumber}>
-                  {budgetStatus.limit !== null
-                    ? `Batas ${formatIDR(budgetStatus.limit)}`
-                    : 'DailySpend · Offline-First'}
-                </Copy>
-                <View style={styles.cardBrand}>
-                  <Wallet size={15} color="#DBEAFE" />
-                  <Copy style={styles.cardBrandText}>IDR</Copy>
-                </View>
-              </View>
-            </LinearGradient>
-          </View>
+              </LinearGradient>
+            </Animated.View>
+          </Pressable>
         </LinearGradient>
 
         <View style={styles.actionRow}>

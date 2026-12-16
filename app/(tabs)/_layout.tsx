@@ -24,7 +24,7 @@ function FloatingPillTabBar({ state, descriptors }: BottomTabBarProps) {
 
   const bottomOffset = Platform.OS === 'android' ? Math.max(bottom, 22) : Math.max(bottom, 16);
   const pillBg = dark ? '#1E293B' : '#EAECEF';
-  const ringBg = dark ? colors.ink : colors.background;
+  const ringBg = dark ? colors.white : colors.background;
   const activeCircleBg = dark ? colors.primary : colors.ink;
   const inactiveColor = dark ? '#94A3B8' : '#1E293B';
 

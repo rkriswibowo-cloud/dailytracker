@@ -1,7 +1,7 @@
 import ChevronLeft from 'lucide-react-native/icons/chevron-left';
 import ChevronRight from 'lucide-react-native/icons/chevron-right';
 import { useMemo, useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { BarChart, PieChart } from 'react-native-gifted-charts';
 import { Card, Page } from '../../src/components/ui/Page';
 import { Copy } from '../../src/components/ui/ui';
@@ -23,7 +23,9 @@ const weekDays = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'];
 export default function Statistics() {
   const { budgets, transactions, categories } = useFinanceStore();
   const dark = usePreferences((s) => s.theme === 'dark');
+  const { width: screenWidth } = useWindowDimensions();
   const [period, setPeriod] = useState<PeriodKind>('monthly');
+  const [selectedBarIndex, setSelectedBarIndex] = useState<number | null>(null);
   const today = localDateInJakarta();
   const [calendarMonth, setCalendarMonth] = useState(() => today.slice(0, 7));
   const [selectedDate, setSelectedDate] = useState(today);
@@ -39,18 +41,54 @@ export default function Statistics() {
   );
 
   const barData = useMemo(() => {
-    const dates = enumerateDates(report.start, report.end).slice(-7);
+    if (period === 'daily') {
+      return report.categoryBreakdown.map((item) => {
+        const cat = categoryMap.get(item.categoryId);
+        const name = cat?.name ?? 'Lainnya';
+        const value =
+          item.amount > 0 && item.amount < 1000
+            ? Number((item.amount / 1000).toFixed(1))
+            : Math.round(item.amount / 1000);
+        return {
+          value,
+          rawAmount: item.amount,
+          detailLabel: `${name} (${item.percentage}%)`,
+          label: name.length > 6 ? `${name.slice(0, 5)}..` : name,
+          frontColor: cat?.color ?? colors.primary,
+        };
+      });
+    }
+
+    const end = period === 'monthly' && report.end > today ? today : report.end;
+    const dates = enumerateDates(report.start, end);
     const byDate = new Map<string, number>();
     for (const tx of transactions) {
       if (tx.deleted_at || tx.type !== 'expense') continue;
       byDate.set(tx.local_date, (byDate.get(tx.local_date) ?? 0) + tx.amount);
     }
-    return dates.map((d) => ({
-      value: Math.round((byDate.get(d) ?? 0) / 1000),
-      label: d.slice(8, 10),
-      frontColor: d === today ? colors.secondary : colors.primary,
-    }));
-  }, [report.start, report.end, transactions, today]);
+    return dates.map((d) => {
+      const raw = byDate.get(d) ?? 0;
+      const value = raw > 0 && raw < 1000 ? Number((raw / 1000).toFixed(1)) : Math.round(raw / 1000);
+      return {
+        value,
+        rawAmount: raw,
+        detailLabel: d,
+        label: d.slice(8, 10),
+        frontColor: d === today ? colors.secondary : colors.primary,
+      };
+    });
+  }, [period, report.categoryBreakdown, report.start, report.end, categoryMap, transactions, today]);
+
+  const selectedBar = selectedBarIndex !== null ? barData[selectedBarIndex] ?? null : null;
+
+  const barHasData = useMemo(() => barData.some((b) => b.value > 0), [barData]);
+
+  const barMaxValue = useMemo(() => {
+    const peak = Math.max(0, ...barData.map((b) => b.value));
+    return Math.max(10, Math.ceil(peak * 1.15));
+  }, [barData]);
+
+  const chartWidth = Math.max(200, screenWidth - 116);
 
   const pieData = useMemo(
     () =>
@@ -87,7 +125,10 @@ export default function Statistics() {
               key={item.key}
               accessibilityRole="button"
               accessibilityState={{ selected: active }}
-              onPress={() => setPeriod(item.key)}
+              onPress={() => {
+                setPeriod(item.key);
+                setSelectedBarIndex(null);
+              }}
               style={[styles.periodChip, cardSurface, active && styles.periodChipActive]}
             >
               <Copy style={[styles.periodText, dark && { color: colors.white }, active && styles.periodTextActive]}>
@@ -122,25 +163,70 @@ export default function Statistics() {
         </View>
       </View>
 
-      {report.total > 0 && (
-        <Card title="Grafik aktivitas (ribu Rp)">
-          <View accessible accessibilityLabel={`Grafik batang pengeluaran ${report.start} sampai ${report.end}`}>
-            <BarChart
-              data={barData}
-              barWidth={22}
-              spacing={14}
-              roundedTop
-              noOfSections={3}
-              yAxisThickness={0}
-              xAxisThickness={1}
-              xAxisColor={dark ? '#475569' : '#CBD5E1'}
-              yAxisTextStyle={{ color: mutedText, fontSize: 11 }}
-              xAxisLabelTextStyle={{ color: mutedText, fontSize: 11 }}
-              isAnimated
-            />
+      <Card title={period === 'daily' ? 'Grafik per kategori hari ini (ribu Rp)' : 'Grafik aktivitas (ribu Rp)'}>
+        {!barHasData ? (
+          <Copy style={{ color: mutedText }}>
+            {period === 'daily'
+              ? 'Belum ada pengeluaran hari ini.'
+              : 'Belum ada data pengeluaran pada rentang grafik ini.'}
+          </Copy>
+        ) : (
+          <View style={{ gap: spacing.sm }}>
+            <View
+              style={[
+                styles.barTipBox,
+                dark && { backgroundColor: '#0F172A', borderColor: '#334155' },
+              ]}
+            >
+              {selectedBar ? (
+                <>
+                  <Copy style={[styles.barTipLabel, { color: mutedText }]}>
+                    {selectedBar.detailLabel}
+                  </Copy>
+                  <Copy style={[styles.barTipValue, { color: dark ? '#60A5FA' : colors.primary }]}>
+                    {formatIDR(selectedBar.rawAmount)}
+                  </Copy>
+                </>
+              ) : (
+                <Copy style={[styles.barTipHint, { color: mutedText }]}>
+                  Ketuk batang grafik untuk melihat nominal
+                </Copy>
+              )}
+            </View>
+
+            <View
+              style={{ overflow: 'hidden' }}
+              accessible
+              accessibilityLabel={`Grafik batang pengeluaran ${report.start} sampai ${report.end}`}
+            >
+              <BarChart
+                key={`${period}-${barData.length}`}
+                data={barData}
+                width={chartWidth}
+                barWidth={period === 'daily' ? 30 : 22}
+                spacing={period === 'daily' ? 20 : 14}
+                initialSpacing={10}
+                endSpacing={10}
+                maxValue={barMaxValue}
+                roundedTop
+                noOfSections={3}
+                yAxisLabelWidth={38}
+                yAxisThickness={0}
+                xAxisThickness={1}
+                xAxisColor={dark ? '#475569' : '#CBD5E1'}
+                rulesColor={dark ? '#334155' : '#E2E8F0'}
+                yAxisTextStyle={{ color: mutedText, fontSize: 11 }}
+                xAxisLabelTextStyle={{ color: mutedText, fontSize: 11 }}
+                scrollToEnd={barData.length > 7}
+                onPress={(_item: unknown, index: number) =>
+                  setSelectedBarIndex((prev) => (prev === index ? null : index))
+                }
+                isAnimated
+              />
+            </View>
           </View>
-        </Card>
-      )}
+        )}
+      </Card>
 
       <Card title="Rincian per kategori">
         {!report.categoryBreakdown.length ? (
@@ -328,4 +414,19 @@ const styles = StyleSheet.create({
   calDot: { width: 6, height: 6, borderRadius: 3 },
   daySummary: { paddingTop: spacing.sm, borderTopWidth: 1, borderTopColor: '#E2E8F0', gap: 4 },
   daySummaryTitle: { fontFamily: font.bold, fontSize: 14 },
+  barTipBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    backgroundColor: '#F8FAFC',
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    borderRadius: radius.sm,
+    paddingHorizontal: spacing.md,
+    paddingVertical: 8,
+    minHeight: 38,
+  },
+  barTipLabel: { fontSize: 13, fontFamily: font.semibold },
+  barTipValue: { fontSize: 14, fontFamily: font.bold },
+  barTipHint: { fontSize: 12 },
 });
