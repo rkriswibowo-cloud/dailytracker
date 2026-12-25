@@ -29,6 +29,12 @@ const config: ExpoConfig = {
       microphonePermission: false,
     }],
   ],
+  runtimeVersion: {
+    policy: 'appVersion',
+  },
+  updates: {
+    url: 'https://u.expo.dev/834733c0-594f-4083-9735-60839edce402',
+  },
   extra: {
     eas: {
       projectId: '834733c0-594f-4083-9735-60839edce402',
