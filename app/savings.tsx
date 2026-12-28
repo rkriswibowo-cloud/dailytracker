@@ -13,6 +13,7 @@ import { Pressable, ScrollView, StatusBar, StyleSheet, TextInput, View } from 'r
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppAlert } from '../src/components/ui/AppAlert';
 import { notify } from '../src/components/ui/AppToast';
+import { SAVINGS_BATIK_GRADIENT, SavingsBatikMotif } from '../src/components/finance/SavingsBatikCard';
 import { Button, Copy } from '../src/components/ui/ui';
 import type { SavingsBankRecord, SavingsEntryRecord } from '../src/db/repositories';
 import { shiftYearMonth } from '../src/features/budgets/calendar-utils';
@@ -217,13 +218,14 @@ export default function SavingsScreen() {
         keyboardShouldPersistTaps="handled"
       >
         <LinearGradient
-          colors={['#064E3B', '#047857', '#0F766E']}
+          colors={[...SAVINGS_BATIK_GRADIENT]}
           start={{ x: 0, y: 0 }}
           end={{ x: 1, y: 1 }}
           style={styles.hero}
         >
+          <SavingsBatikMotif id="savingsHeroKawung" />
           <View style={styles.heroTop}>
-            <Landmark size={18} color={colors.mint} />
+            <Landmark size={18} color="#FDE68A" />
             <Copy style={styles.heroLabel}>Total Tabungan Terkumpul</Copy>
           </View>
           <Copy style={styles.heroAmount}>{formatIDR(totalSavings)}</Copy>
@@ -552,7 +554,10 @@ const styles = StyleSheet.create({
   pageTitle: { fontFamily: font.bold, fontSize: 20 },
   scroll: { padding: spacing.lg, gap: spacing.md },
   hero: {
-    borderRadius: radius.lg,
+    borderRadius: 22,
+    overflow: 'hidden',
+    borderWidth: 1,
+    borderColor: 'rgba(253, 224, 145, 0.28)',
     padding: spacing.lg,
     gap: spacing.xs,
   },

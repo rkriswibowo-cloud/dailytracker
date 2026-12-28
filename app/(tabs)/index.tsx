@@ -13,6 +13,7 @@ import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BatikCardModal } from '../../src/components/finance/BatikCardModal';
+import { SAVINGS_BATIK_GRADIENT, SavingsBatikMotif } from '../../src/components/finance/SavingsBatikCard';
 import { Button, Copy } from '../../src/components/ui/ui';
 import { useSession } from '../../src/features/auth/session';
 import { buildPeriodReport, periodBudgetStatus, type PeriodKind } from '../../src/features/budgets/budget-calc';
@@ -306,26 +307,40 @@ export default function Home() {
           accessibilityRole="button"
           accessibilityLabel="Buka Tabungan Abadi"
           onPress={() => router.push('/savings')}
-          style={[
-            styles.savingsCard,
-            dark && styles.surfaceDark,
-          ]}
+          style={({ pressed }) => [styles.savingsCardOuter, pressed && { opacity: 0.94, transform: [{ scale: 0.99 }] }]}
         >
-          <View style={styles.savingsIconWrap}>
-            <Landmark size={20} color="#047857" />
-          </View>
-          <View style={{ flex: 1, gap: 2 }}>
-            <Copy style={[styles.savingsLabel, dark && { color: '#94A3B8' }]}>
-              Tabungan Abadi · {savingsBanks.length} Bank
-            </Copy>
-            <Copy style={[styles.savingsAmount, dark && { color: colors.white }]}>
-              {formatIDR(savingsTotal)}
-            </Copy>
-            <Copy style={{ fontSize: 12, color: dark ? '#34D399' : '#047857', fontFamily: font.semibold }}>
-              Bulan ini +{formatIDR(savingsThisMonth)}
-            </Copy>
-          </View>
-          <ChevronRight size={20} color={dark ? '#94A3B8' : colors.muted} />
+          <LinearGradient
+            colors={[...SAVINGS_BATIK_GRADIENT]}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 1 }}
+            style={styles.savingsCard}
+          >
+            <SavingsBatikMotif id="homeSavingsKawung" />
+            <View style={styles.savingsTopRow}>
+              <View style={styles.savingsBrandRow}>
+                <View style={styles.savingsIconWrap}>
+                  <Landmark size={18} color="#FDE68A" />
+                </View>
+                <Copy style={styles.savingsLabel}>TABUNGAN ABADI</Copy>
+              </View>
+              <View style={styles.savingsBankBadge}>
+                <Copy style={styles.savingsBankBadgeText}>{savingsBanks.length} Bank</Copy>
+              </View>
+            </View>
+
+            <Copy style={styles.savingsAmount}>{formatIDR(savingsTotal)}</Copy>
+
+            <View style={styles.savingsBottomRow}>
+              <View style={styles.savingsMonthPill}>
+                <Copy style={styles.savingsMonthText}>
+                  Bulan ini +{formatIDR(savingsThisMonth)}
+                </Copy>
+              </View>
+              <View style={styles.savingsArrowWrap}>
+                <ChevronRight size={17} color="#FDE68A" strokeWidth={2.4} />
+              </View>
+            </View>
+          </LinearGradient>
         </Pressable>
 
         <View style={styles.section}>
@@ -695,32 +710,95 @@ const styles = StyleSheet.create({
   modalTitle: { fontFamily: font.bold, fontSize: 20, color: colors.ink },
   notifyItem: { gap: 4 },
   notifyLabel: { fontFamily: font.bold, fontSize: 14, color: colors.ink },
+  savingsCardOuter: {
+    borderRadius: 22,
+    elevation: 6,
+    shadowColor: '#052E2B',
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.2,
+    shadowRadius: 12,
+  },
   savingsCard: {
+    borderRadius: 22,
+    overflow: 'hidden',
+    borderWidth: 1,
+    borderColor: 'rgba(253, 224, 145, 0.28)',
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.md + 2,
+    gap: 10,
+  },
+  savingsTopRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: spacing.md,
-    backgroundColor: colors.white,
-    borderRadius: radius.lg,
-    borderWidth: 1,
-    borderColor: colors.border,
-    padding: spacing.md,
+    justifyContent: 'space-between',
+    gap: spacing.sm,
+  },
+  savingsBrandRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
   },
   savingsIconWrap: {
-    width: 44,
-    height: 44,
-    borderRadius: 14,
-    backgroundColor: '#D1FAE5',
+    width: 34,
+    height: 34,
+    borderRadius: 11,
+    backgroundColor: 'rgba(253, 224, 145, 0.14)',
+    borderWidth: 1,
+    borderColor: 'rgba(253, 224, 145, 0.28)',
     alignItems: 'center',
     justifyContent: 'center',
   },
   savingsLabel: {
+    fontFamily: font.bold,
+    fontSize: 11,
+    letterSpacing: 1.2,
+    color: '#FDE68A',
+  },
+  savingsBankBadge: {
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 12,
+    backgroundColor: 'rgba(255, 255, 255, 0.14)',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.18)',
+  },
+  savingsBankBadgeText: {
     fontFamily: font.semibold,
-    fontSize: 12,
-    color: colors.muted,
+    fontSize: 11,
+    color: '#F8FAFC',
   },
   savingsAmount: {
     fontFamily: font.bold,
-    fontSize: 19,
-    color: colors.ink,
+    fontSize: 26,
+    color: colors.white,
+    letterSpacing: -0.3,
+  },
+  savingsBottomRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  savingsMonthPill: {
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 12,
+    backgroundColor: 'rgba(16, 185, 129, 0.22)',
+    borderWidth: 1,
+    borderColor: 'rgba(167, 243, 208, 0.26)',
+  },
+  savingsMonthText: {
+    fontSize: 12,
+    color: '#D1FAE5',
+    fontFamily: font.semibold,
+  },
+  savingsArrowWrap: {
+    width: 30,
+    height: 30,
+    borderRadius: 15,
+    backgroundColor: 'rgba(253, 224, 145, 0.14)',
+    borderWidth: 1,
+    borderColor: 'rgba(253, 224, 145, 0.28)',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
 });
