@@ -7,10 +7,12 @@ import BottomSheet, {
 import * as Haptics from 'expo-haptics';
 import Check from 'lucide-react-native/icons/check';
 import Plus from 'lucide-react-native/icons/plus';
+import Trash2 from 'lucide-react-native/icons/trash-2';
 import X from 'lucide-react-native/icons/x';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { BackHandler, Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { AppAlert } from '../../components/ui/AppAlert';
 import { notify } from '../../components/ui/AppToast';
 import { DateField } from '../../components/ui/DateField';
 import { Button, Copy } from '../../components/ui/ui';
@@ -28,6 +30,7 @@ type FormProps = {
   onAddExpense: (input: { amount: number; categoryId: string; localDate: string; note?: string | null }) => Promise<void>;
   onEditExpense: (id: string, input: { amount: number; categoryId: string; localDate: string; note?: string | null }) => Promise<void>;
   onAddCategory: (input: { name: string }) => Promise<CategoryRecord>;
+  onDeleteCategory: (id: string) => Promise<void>;
   onClose: () => void;
 };
 
@@ -38,6 +41,7 @@ function TransactionSheetForm({
   onAddExpense,
   onEditExpense,
   onAddCategory,
+  onDeleteCategory,
   onClose,
 }: FormProps) {
   const [amountText, setAmountText] = useState(() => (editingTx ? String(editingTx.amount) : ''));
@@ -48,12 +52,16 @@ function TransactionSheetForm({
   const [note, setNote] = useState(() => editingTx?.note ?? '');
   const [newCategory, setNewCategory] = useState('');
   const [addingCat, setAddingCat] = useState(false);
+  const [managingCats, setManagingCats] = useState(false);
+  const [pendingDeleteCat, setPendingDeleteCat] = useState<CategoryRecord | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const dark = usePreferences((s) => s.theme === 'dark');
   const inkText = dark ? colors.white : colors.ink;
   const mutedText = dark ? '#94A3B8' : colors.muted;
   const inputDark = dark ? { backgroundColor: '#0F172A', borderColor: '#334155', color: colors.white } : null;
+
+  const activeCategories = categories.filter((c) => !c.archived);
 
   async function handleAddCategory() {
     const trimmed = newCategory.trim();
@@ -66,6 +74,32 @@ function TransactionSheetForm({
       setAddingCat(false);
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : 'Gagal menambah kategori.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleConfirmDeleteCategory() {
+    if (!pendingDeleteCat) return;
+    setBusy(true);
+    setError('');
+    try {
+      const targetId = pendingDeleteCat.id;
+      const targetName = pendingDeleteCat.name;
+      await onDeleteCategory(targetId);
+      const remaining = activeCategories.filter((c) => c.id !== targetId);
+      if (categoryId === targetId) {
+        setCategoryId(remaining[0]?.id ?? '');
+      }
+      if (remaining.length <= 1) {
+        setManagingCats(false);
+      }
+      setPendingDeleteCat(null);
+      await Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+      notify('success', 'Kategori dihapus', `"${targetName}" dihapus dari daftar kategori.`);
+    } catch (failure) {
+      setError(failure instanceof Error ? failure.message : 'Gagal menghapus kategori.');
+      setPendingDeleteCat(null);
     } finally {
       setBusy(false);
     }
@@ -131,13 +165,50 @@ function TransactionSheetForm({
       <View style={styles.group}>
         <View style={styles.catHeader}>
           <Copy style={[styles.label, { color: inkText }]}>Kategori</Copy>
-          <Pressable accessibilityRole="button" onPress={() => setAddingCat((v) => !v)} style={styles.addCatBtn}>
-            <Plus size={14} color={dark ? colors.secondary : colors.primary} />
-            <Copy style={[styles.addCatText, dark && { color: colors.secondary }]}>
-              {addingCat ? 'Batal' : 'Kategori baru'}
-            </Copy>
-          </Pressable>
+          <View style={styles.catActions}>
+            {activeCategories.length > 1 && (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={managingCats ? 'Selesai hapus kategori' : 'Hapus kategori'}
+                onPress={() => {
+                  setManagingCats((v) => !v);
+                  setAddingCat(false);
+                }}
+                style={styles.addCatBtn}
+              >
+                <Trash2 size={14} color={managingCats ? (dark ? colors.secondary : colors.primary) : colors.dangerInk} />
+                <Copy
+                  style={[
+                    styles.addCatText,
+                    managingCats
+                      ? dark && { color: colors.secondary }
+                      : { color: colors.dangerInk },
+                  ]}
+                >
+                  {managingCats ? 'Selesai' : 'Hapus'}
+                </Copy>
+              </Pressable>
+            )}
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => {
+                setAddingCat((v) => !v);
+                setManagingCats(false);
+              }}
+              style={styles.addCatBtn}
+            >
+              <Plus size={14} color={dark ? colors.secondary : colors.primary} />
+              <Copy style={[styles.addCatText, dark && { color: colors.secondary }]}>
+                {addingCat ? 'Batal' : 'Kategori baru'}
+              </Copy>
+            </Pressable>
+          </View>
         </View>
+        {managingCats && (
+          <Copy style={[styles.hintText, { color: mutedText }]}>
+            Ketuk kategori yang ingin dihapus.
+          </Copy>
+        )}
         {addingCat && (
           <View style={styles.newCatRow}>
             <BottomSheetTextInput
@@ -153,29 +224,36 @@ function TransactionSheetForm({
           </View>
         )}
         <View style={styles.chips}>
-          {categories
-            .filter((c) => !c.archived)
-            .map((cat) => {
-              const selected = cat.id === categoryId;
-              return (
-                <Pressable
-                  key={cat.id}
-                  accessibilityRole="button"
-                  accessibilityState={{ selected }}
-                  onPress={() => setCategoryId(cat.id)}
-                  style={[
-                    styles.chip,
-                    dark && { backgroundColor: '#0F172A', borderColor: '#334155' },
-                    selected && { backgroundColor: colors.primary, borderColor: colors.primary },
-                  ]}
-                >
-                  <View style={[styles.dot, { backgroundColor: selected ? colors.mint : cat.color }]} />
-                  <Copy style={[styles.chipText, { color: inkText }, selected && { color: colors.white }]}>
-                    {cat.name}
-                  </Copy>
-                </Pressable>
-              );
-            })}
+          {activeCategories.map((cat) => {
+            const selected = !managingCats && cat.id === categoryId;
+            return (
+              <Pressable
+                key={cat.id}
+                accessibilityRole="button"
+                accessibilityLabel={managingCats ? `Hapus kategori ${cat.name}` : cat.name}
+                accessibilityState={{ selected }}
+                onPress={() => {
+                  if (managingCats) {
+                    setPendingDeleteCat(cat);
+                  } else {
+                    setCategoryId(cat.id);
+                  }
+                }}
+                style={[
+                  styles.chip,
+                  dark && { backgroundColor: '#0F172A', borderColor: '#334155' },
+                  selected && { backgroundColor: colors.primary, borderColor: colors.primary },
+                  managingCats && { borderColor: colors.dangerInk },
+                ]}
+              >
+                <View style={[styles.dot, { backgroundColor: selected ? colors.mint : cat.color }]} />
+                <Copy style={[styles.chipText, { color: inkText }, selected && { color: colors.white }]}>
+                  {cat.name}
+                </Copy>
+                {managingCats && <X size={14} color={colors.dangerInk} strokeWidth={2.4} />}
+              </Pressable>
+            );
+          })}
         </View>
       </View>
 
@@ -213,6 +291,16 @@ function TransactionSheetForm({
         disabled={busy}
         onPress={onClose}
       />
+
+      <AppAlert
+        visible={Boolean(pendingDeleteCat)}
+        title="Hapus kategori?"
+        message={`Kategori "${pendingDeleteCat?.name ?? ''}" akan dihapus dari daftar. Transaksi lama yang memakai kategori ini tetap tersimpan dan tampil sebagai "Lainnya".`}
+        confirmLabel="Hapus"
+        busy={busy}
+        onCancel={() => setPendingDeleteCat(null)}
+        onConfirm={() => void handleConfirmDeleteCategory()}
+      />
     </BottomSheetScrollView>
   );
 }
@@ -226,7 +314,7 @@ export function TransactionSheet() {
 function OpenTransactionSheet() {
   const sheet = useRef<BottomSheet>(null);
   const { bottom } = useSafeAreaInsets();
-  const { editingTx, categories, addExpense, editExpense, addCategory, closeSheet } = useFinanceStore();
+  const { editingTx, categories, addExpense, editExpense, addCategory, removeCategory, closeSheet } = useFinanceStore();
   const dark = usePreferences((s) => s.theme === 'dark');
 
   useEffect(() => {
@@ -265,6 +353,7 @@ function OpenTransactionSheet() {
         onAddExpense={addExpense}
         onEditExpense={editExpense}
         onAddCategory={addCategory}
+        onDeleteCategory={removeCategory}
         onClose={closeSheet}
       />
     </BottomSheet>
@@ -288,6 +377,8 @@ const styles = StyleSheet.create({
     backgroundColor: colors.white,
   },
   catHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  catActions: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
+  hintText: { fontSize: 12, fontFamily: font.regular },
   addCatBtn: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingVertical: 4 },
   addCatText: { color: colors.primary, fontFamily: font.semibold, fontSize: 13 },
   newCatRow: { flexDirection: 'row', gap: spacing.sm, alignItems: 'center' },

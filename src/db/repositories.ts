@@ -90,6 +90,40 @@ export async function createCategory(
   return created;
 }
 
+export async function softDeleteCategory(userId: string, id: string): Promise<void> {
+  const db = await getUserDatabase(userId);
+  const now = new Date().toISOString();
+
+  await db.withTransactionAsync(async () => {
+    const existing = await db.getFirstAsync<CategoryRecord>(
+      `SELECT * FROM categories WHERE id = ? AND user_id = ? AND deleted_at IS NULL`,
+      [id, userId],
+    );
+    if (!existing) return;
+
+    const countRow = await db.getFirstAsync<{ total: number }>(
+      `SELECT COUNT(*) AS total FROM categories WHERE user_id = ? AND deleted_at IS NULL AND archived = 0`,
+      [userId],
+    );
+    if ((countRow?.total ?? 0) <= 1 && existing.archived === 0) {
+      throw new Error('Minimal harus ada satu kategori aktif.');
+    }
+
+    const nextVersion = existing.version + 1;
+    await db.runAsync(
+      `UPDATE categories
+       SET deleted_at = ?, updated_at = ?, version = ?
+       WHERE id = ? AND user_id = ?`,
+      [now, now, nextVersion, id, userId],
+    );
+    await db.runAsync(
+      `INSERT INTO outbox (operation_id, user_id, entity, entity_id, action, payload, base_version)
+       VALUES (?, ?, 'categories', ?, 'delete', ?, ?)`,
+      [randomUUID(), userId, id, JSON.stringify({ id, deleted_at: now }), existing.version],
+    );
+  });
+}
+
 export async function listTransactions(userId: string): Promise<TransactionRecord[]> {
   const db = await getUserDatabase(userId);
   const rows = await db.getAllAsync<TransactionRecord>(

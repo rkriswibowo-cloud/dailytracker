@@ -21,6 +21,7 @@ import {
   recordConflict,
   resolveConflictChoice,
   saveSyncCursor,
+  softDeleteCategory,
   softDeleteExpense,
   updateExpense,
   updateLocalProfile,
@@ -53,6 +54,7 @@ type FinanceState = {
   editExpense: (id: string, input: { amount: number; categoryId: string; localDate: string; note?: string | null }) => Promise<void>;
   removeExpense: (id: string) => Promise<void>;
   addCategory: (input: { name: string; icon?: string; color?: string }) => Promise<CategoryRecord>;
+  removeCategory: (id: string) => Promise<void>;
   saveBudget: (input: { period: BudgetPeriod; periodStart: string; amount: number }) => Promise<void>;
   checkDailyAlert: (targetDate?: string) => Promise<void>;
   syncNow: (idToken: string) => Promise<void>;
@@ -154,6 +156,17 @@ export const useFinanceStore = create<FinanceState>((set, get) => ({
       pendingCount,
     }));
     return created;
+  },
+
+  async removeCategory(id) {
+    const { userId } = get();
+    if (!userId) throw new Error('Sesi belum siap.');
+    await softDeleteCategory(userId, id);
+    const pendingCount = await countPendingOutbox(userId);
+    set((state) => ({
+      categories: state.categories.filter((c) => c.id !== id),
+      pendingCount,
+    }));
   },
 
   async saveBudget(input) {
