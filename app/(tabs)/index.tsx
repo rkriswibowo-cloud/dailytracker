@@ -343,94 +343,108 @@ export default function Home() {
           </LinearGradient>
         </Pressable>
 
-        <View style={styles.section}>
-          <View style={styles.sectionHeader}>
-            <Copy accessibilityRole="header" style={[styles.sectionTitle, dark && { color: colors.white }]}>
-              Transaksi Terbaru
-            </Copy>
-            <Pressable accessibilityRole="button" onPress={() => router.push('/history')}>
-              <Copy style={[styles.viewAll, dark && { color: '#94A3B8' }]}>Lihat semua</Copy>
-            </Pressable>
-          </View>
-
-          {loading && !transactions.length ? (
-            <Copy style={{ color: colors.muted }}>Memuat transaksi…</Copy>
-          ) : !recent.length ? (
-            <View style={[styles.emptyBox, dark && styles.surfaceDark]}>
-              <Copy style={{ color: dark ? '#94A3B8' : colors.muted }}>
-                Belum ada transaksi untuk ditampilkan.
+        <View style={styles.twoColRow}>
+          <View style={[styles.colCard, dark && styles.surfaceDark]}>
+            <View style={styles.colHeader}>
+              <Copy accessibilityRole="header" style={[styles.colTitle, dark && { color: colors.white }]} numberOfLines={1}>
+                Transaksi
               </Copy>
-              <Button label="Catat pengeluaran" onPress={openAddSheet} />
-            </View>
-          ) : (
-            <View style={styles.txList}>
-              {recent.map((tx) => {
-                const cat = categoryMap.get(tx.category_id);
-                return (
-                  <Pressable
-                    key={tx.id}
-                    accessibilityRole="button"
-                    onPress={() => openEditSheet(tx)}
-                    style={styles.txRow}
-                  >
-                    <View style={[styles.txAvatar, dark && styles.surfaceDark]}>
-                      <View style={[styles.txDot, { backgroundColor: cat?.color ?? colors.primary }]} />
-                    </View>
-                    <View style={styles.txMeta}>
-                      <Copy style={[styles.txName, dark && { color: colors.white }]}>
-                        {cat?.name ?? 'Lainnya'}
-                      </Copy>
-                      <Copy style={[styles.txSub, dark && { color: '#94A3B8' }]} numberOfLines={1}>
-                        {tx.local_date}
-                        {tx.note ? ` · ${tx.note}` : ''}
-                      </Copy>
-                    </View>
-                    <Copy style={[styles.txAmount, dark && { color: colors.white }]}>
-                      -{formatIDR(tx.amount)}
-                    </Copy>
-                  </Pressable>
-                );
-              })}
-            </View>
-          )}
-        </View>
-
-        {topCategories.length > 0 && (
-          <View style={styles.section}>
-            <View style={styles.sectionHeader}>
-              <Copy accessibilityRole="header" style={[styles.sectionTitle, dark && { color: colors.white }]}>
-                Kategori Teratas Bulan Ini
-              </Copy>
-              <Pressable accessibilityRole="button" onPress={() => router.push('/statistics')}>
-                <Copy style={[styles.viewAll, dark && { color: '#94A3B8' }]}>Detail</Copy>
+              <Pressable accessibilityRole="button" onPress={() => router.push('/history')}>
+                <Copy style={[styles.colLink, dark && { color: '#94A3B8' }]}>Semua</Copy>
               </Pressable>
             </View>
-            <View style={[styles.insightCard, dark && styles.surfaceDark]}>
-              {topCategories.map((item) => {
-                const cat = categoryMap.get(item.categoryId);
-                const barColor = cat?.color ?? colors.primary;
-                return (
-                  <View key={item.categoryId} style={styles.topCatRow}>
-                    <View style={styles.topCatHeader}>
-                      <View style={styles.topCatNameRow}>
-                        <View style={[styles.txDot, { backgroundColor: barColor }]} />
-                        <Copy style={[styles.topCatName, dark && { color: colors.white }]}>
+
+            {loading && !transactions.length ? (
+              <Copy style={{ color: dark ? '#94A3B8' : colors.muted, fontSize: 12 }}>Memuat…</Copy>
+            ) : !recent.length ? (
+              <View style={{ gap: spacing.xs }}>
+                <Copy style={{ color: dark ? '#94A3B8' : colors.muted, fontSize: 12 }}>
+                  Belum ada transaksi.
+                </Copy>
+                <Button label="Catat" onPress={openAddSheet} />
+              </View>
+            ) : (
+              <View style={styles.compactList}>
+                {recent.map((tx) => {
+                  const cat = categoryMap.get(tx.category_id);
+                  return (
+                    <Pressable
+                      key={tx.id}
+                      accessibilityRole="button"
+                      onPress={() => openEditSheet(tx)}
+                      style={[styles.compactTxRow, { borderColor: dark ? '#334155' : '#E2E8F0' }]}
+                    >
+                      <View style={styles.compactTopRow}>
+                        <View style={[styles.compactDot, { backgroundColor: cat?.color ?? colors.primary }]} />
+                        <Copy
+                          style={[styles.compactName, dark && { color: colors.white }]}
+                          numberOfLines={1}
+                        >
                           {cat?.name ?? 'Lainnya'}
                         </Copy>
                       </View>
-                      <Copy style={[styles.topCatVal, dark && { color: colors.white }]}>
-                        {formatIDR(item.amount)} · {item.percentage}%
+                      <Copy style={[styles.compactAmount, dark && { color: colors.white }]} numberOfLines={1}>
+                        -{formatIDR(tx.amount)}
+                      </Copy>
+                      <Copy style={[styles.compactSub, dark && { color: '#94A3B8' }]} numberOfLines={1}>
+                        {tx.local_date.slice(5)}
+                        {tx.note ? ` · ${tx.note}` : ''}
+                      </Copy>
+                    </Pressable>
+                  );
+                })}
+              </View>
+            )}
+          </View>
+
+          <View style={[styles.colCard, dark && styles.surfaceDark]}>
+            <View style={styles.colHeader}>
+              <Copy accessibilityRole="header" style={[styles.colTitle, dark && { color: colors.white }]} numberOfLines={1}>
+                Top Kategori
+              </Copy>
+              <Pressable accessibilityRole="button" onPress={() => router.push('/statistics')}>
+                <Copy style={[styles.colLink, dark && { color: '#94A3B8' }]}>Detail</Copy>
+              </Pressable>
+            </View>
+
+            {!topCategories.length ? (
+              <Copy style={{ color: dark ? '#94A3B8' : colors.muted, fontSize: 12 }}>
+                Belum ada data bulan ini.
+              </Copy>
+            ) : (
+              <View style={styles.compactList}>
+                {topCategories.map((item) => {
+                  const cat = categoryMap.get(item.categoryId);
+                  const barColor = cat?.color ?? colors.primary;
+                  return (
+                    <View key={item.categoryId} style={styles.compactCatRow}>
+                      <View style={styles.compactCatHead}>
+                        <View style={styles.compactTopRow}>
+                          <View style={[styles.compactDot, { backgroundColor: barColor }]} />
+                          <Copy
+                            style={[styles.compactName, dark && { color: colors.white }]}
+                            numberOfLines={1}
+                          >
+                            {cat?.name ?? 'Lainnya'}
+                          </Copy>
+                        </View>
+                        <Copy style={[styles.compactPct, dark && { color: '#CBD5E1' }]}>
+                          {item.percentage}%
+                        </Copy>
+                      </View>
+                      <View style={[styles.topCatTrack, dark && { backgroundColor: '#334155' }]}>
+                        <View style={[styles.topCatFill, { width: `${item.percentage}%`, backgroundColor: barColor }]} />
+                      </View>
+                      <Copy style={[styles.compactSub, dark && { color: '#94A3B8' }]} numberOfLines={1}>
+                        {formatIDR(item.amount)}
                       </Copy>
                     </View>
-                    <View style={[styles.topCatTrack, dark && { backgroundColor: '#334155' }]}>
-                      <View style={[styles.topCatFill, { width: `${item.percentage}%`, backgroundColor: barColor }]} />
-                    </View>
-                  </View>
-                );
-              })}
-            </View>
+                  );
+                })}
+              </View>
+            )}
           </View>
-        )}
+        </View>
 
         <View style={styles.section}>
           <View style={[styles.tipCard, dark && styles.surfaceDark]}>
@@ -684,6 +698,53 @@ const styles = StyleSheet.create({
   topCatVal: { fontFamily: font.bold, fontSize: 13, color: colors.ink },
   topCatTrack: { height: 7, borderRadius: 4, backgroundColor: '#E2E8F0', overflow: 'hidden' },
   topCatFill: { height: 7, borderRadius: 4 },
+  twoColRow: {
+    flexDirection: 'row',
+    alignItems: 'stretch',
+    paddingHorizontal: spacing.lg,
+    gap: spacing.sm,
+  },
+  colCard: {
+    flex: 1,
+    backgroundColor: colors.white,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    padding: 12,
+    gap: 10,
+  },
+  colHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 4,
+  },
+  colTitle: { fontFamily: font.bold, fontSize: 13, color: colors.ink, flex: 1 },
+  colLink: { fontFamily: font.semibold, fontSize: 11, color: colors.muted },
+  compactList: { gap: 8 },
+  compactTxRow: {
+    gap: 2,
+    paddingBottom: 8,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+  },
+  compactCatRow: { gap: 4, paddingBottom: 4 },
+  compactCatHead: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 4,
+  },
+  compactTopRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    flex: 1,
+  },
+  compactDot: { width: 8, height: 8, borderRadius: 4, flexShrink: 0 },
+  compactName: { fontFamily: font.semibold, fontSize: 12, color: colors.ink, flexShrink: 1 },
+  compactAmount: { fontFamily: font.bold, fontSize: 12, color: colors.ink },
+  compactPct: { fontFamily: font.bold, fontSize: 11, color: colors.ink },
+  compactSub: { fontSize: 10, color: colors.muted },
   tipCard: {
     backgroundColor: '#EEF2FF',
     borderRadius: radius.md,
