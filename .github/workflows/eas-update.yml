@@ -48,4 +48,4 @@ jobs:
           UPDATE_MESSAGE: ${{ github.event.inputs.message || github.event.head_commit.message }}
         run: |
           MSG="${UPDATE_MESSAGE%%$'\n'*}"
-          eas update --branch preview --environment preview --non-interactive --message "${MSG:-Update from GitHub}"
+          eas update --branch preview --environment preview --platform android --non-interactive --message "${MSG:-Update from GitHub}"
