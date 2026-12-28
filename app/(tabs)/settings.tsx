@@ -1,4 +1,6 @@
+import Constants from 'expo-constants';
 import * as ImagePicker from 'expo-image-picker';
+import * as Updates from 'expo-updates';
 import { deleteUser, updateProfile as updateFirebaseProfile } from 'firebase/auth';
 import BadgeCheck from 'lucide-react-native/icons/badge-check';
 import ChevronDown from 'lucide-react-native/icons/chevron-down';
@@ -6,6 +8,7 @@ import ChevronRight from 'lucide-react-native/icons/chevron-right';
 import Cloud from 'lucide-react-native/icons/cloud';
 import LogOut from 'lucide-react-native/icons/log-out';
 import Moon from 'lucide-react-native/icons/moon';
+import RefreshCw from 'lucide-react-native/icons/refresh-cw';
 import Shield from 'lucide-react-native/icons/shield';
 import Sun from 'lucide-react-native/icons/sun';
 import Trash2 from 'lucide-react-native/icons/trash-2';
@@ -18,7 +21,7 @@ import { notify } from '../../src/components/ui/AppToast';
 import { DateField } from '../../src/components/ui/DateField';
 import { Button, Copy } from '../../src/components/ui/ui';
 import { authMessage, logout } from '../../src/features/auth/actions';
-import { saveAppPin } from '../../src/features/auth/AppLockGate';
+import { authenticateBiometric, useBiometrics } from '../../src/features/auth/biometrics';
 import { useSession } from '../../src/features/auth/session';
 import { monthRange, periodDateRange } from '../../src/features/budgets/budget-calc';
 import { toggleDailyReminder } from '../../src/services/notifications';
@@ -27,7 +30,8 @@ import { usePreferences } from '../../src/stores/preferences';
 import { colors, font, radius, spacing } from '../../src/theme/tokens';
 import { formatIDR, localDateInJakarta, parsePositiveIDR } from '../../src/utils/money';
 
-type SectionKey = 'sync' | 'budget' | 'security';
+type SectionKey = 'sync' | 'budget' | 'security' | 'update';
+type UpdateStatus = 'idle' | 'checking' | 'downloading' | 'ready' | 'uptodate' | 'error';
 
 function SettingsRow({
   icon,
@@ -102,6 +106,7 @@ export default function Settings() {
     theme,
     setTheme,
     appLockEnabled,
+    biometricEnabled,
     setAppLockEnabled,
     dailyReminderEnabled,
     setDailyReminderEnabled,
@@ -120,8 +125,13 @@ export default function Settings() {
   const [overrideAmount, setOverrideAmount] = useState('');
   const [weeklyAmount, setWeeklyAmount] = useState('');
   const [monthlyAmount, setMonthlyAmount] = useState('');
-  const [pinDraft, setPinDraft] = useState('');
+  const biometricStatus = useBiometrics();
+  const [savingLock, setSavingLock] = useState(false);
   const [savingBudget, setSavingBudget] = useState(false);
+  const [updateBusy, setUpdateBusy] = useState(false);
+  const [updateStatus, setUpdateStatus] = useState<UpdateStatus>('idle');
+  const [updateMessage, setUpdateMessage] = useState('');
+  const appVersion = Constants.expoConfig?.version ?? '0.1.0';
 
   const [visible, setVisible] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
@@ -271,21 +281,93 @@ export default function Settings() {
     }
   }
 
-  async function handleToggleAppLock() {
-    if (appLockEnabled) {
-      await setAppLockEnabled(false);
-      notify('info', 'Kunci aplikasi dimatikan');
+  async function handleToggleBiometricLock() {
+    if (savingLock) return;
+    if (biometricEnabled) {
+      setSavingLock(true);
+      try {
+        await setAppLockEnabled(false);
+        notify('info', 'Kunci biometrik dimatikan', 'Aplikasi tidak lagi meminta biometrik saat dibuka.');
+      } catch {
+        notify('error', 'Pengaturan gagal', 'Coba lagi.');
+      } finally {
+        setSavingLock(false);
+      }
       return;
     }
-    const cleanPin = pinDraft.trim();
-    if (!/^\d{4,6}$/.test(cleanPin)) {
-      notify('error', 'PIN tidak valid', 'Masukkan 4–6 digit PIN cadangan terlebih dahulu.');
+    if (biometricStatus !== 'ready') {
+      notify('error', 'Biometrik belum siap', 'Daftarkan sidik jari atau wajah di pengaturan HP terlebih dahulu.');
       return;
     }
-    await saveAppPin(cleanPin);
-    await setAppLockEnabled(true);
-    setPinDraft('');
-    notify('success', 'Kunci aplikasi aktif', 'Biometrik & PIN siap melindungi aplikasi.');
+    setSavingLock(true);
+    try {
+      if (!(await authenticateBiometric('Aktifkan kunci biometrik DailySpend'))) {
+        notify('error', 'Biometrik belum aktif', 'Verifikasi dibatalkan atau gagal.');
+        return;
+      }
+      await setAppLockEnabled(true);
+      notify('success', 'Kunci biometrik aktif', 'Jika biometrik gagal, masuk dengan email dan kata sandi.');
+    } catch {
+      notify('error', 'Pengaturan gagal', 'Periksa pengaturan keamanan HP dan coba lagi.');
+    } finally {
+      setSavingLock(false);
+    }
+  }
+
+  async function handleCheckForUpdate() {
+    if (updateBusy) return;
+    if (!Updates.isEnabled) {
+      setUpdateStatus('error');
+      setUpdateMessage('Pembaruan OTA hanya tersedia pada aplikasi hasil build EAS, bukan Expo Go atau mode pengembangan.');
+      return;
+    }
+    setUpdateBusy(true);
+    setUpdateStatus('checking');
+    setUpdateMessage('Memeriksa pembaruan...');
+    try {
+      const check = await Updates.checkForUpdateAsync();
+      if (!check.isAvailable && !check.isRollBackToEmbedded) {
+        setUpdateStatus('uptodate');
+        setUpdateMessage('Aplikasi sudah menggunakan versi terbaru.');
+        notify('info', 'Aplikasi sudah terbaru');
+        return;
+      }
+      setUpdateStatus('downloading');
+      setUpdateMessage('Pembaruan ditemukan. Mengunduh...');
+      const fetched = await Updates.fetchUpdateAsync();
+      if (!fetched.isNew && !fetched.isRollBackToEmbedded) {
+        setUpdateStatus('error');
+        setUpdateMessage('Pembaruan tidak dapat diunduh. Coba lagi.');
+        notify('error', 'Gagal mengunduh pembaruan');
+        return;
+      }
+      setUpdateStatus('ready');
+      setUpdateMessage('Pembaruan siap dipasang. Tekan tombol di bawah untuk memuat ulang aplikasi.');
+      notify('success', 'Pembaruan siap dipasang', 'Muat ulang aplikasi untuk menggunakan versi terbaru.');
+    } catch (failure) {
+      setUpdateStatus('error');
+      setUpdateMessage(
+        failure instanceof Error
+          ? `Gagal memeriksa pembaruan: ${failure.message}`
+          : 'Gagal memeriksa pembaruan. Periksa koneksi internet lalu coba lagi.',
+      );
+      notify('error', 'Gagal memeriksa pembaruan', 'Periksa koneksi internet lalu coba lagi.');
+    } finally {
+      setUpdateBusy(false);
+    }
+  }
+
+  async function handleApplyUpdate() {
+    if (updateBusy) return;
+    setUpdateBusy(true);
+    try {
+      await Updates.reloadAsync();
+    } catch {
+      setUpdateBusy(false);
+      setUpdateStatus('error');
+      setUpdateMessage('Gagal memuat ulang aplikasi. Tutup lalu buka kembali aplikasi secara manual.');
+      notify('error', 'Gagal memasang pembaruan', 'Tutup lalu buka kembali aplikasi secara manual.');
+    }
   }
 
   async function handleToggleReminder() {
@@ -543,28 +625,34 @@ export default function Settings() {
           <SettingsRow
             icon={<Shield size={19} color={dark ? colors.secondary : colors.primary} />}
             title="Keamanan & Pengingat"
-            subtitle={`${appLockEnabled ? 'Kunci aktif' : 'Tanpa kunci'} · ${dailyReminderEnabled ? 'Pengingat 20:00' : 'Pengingat mati'}`}
+            subtitle={`${appLockEnabled ? 'Kunci biometrik aktif' : 'Tanpa kunci'} · ${dailyReminderEnabled ? 'Pengingat 20:00' : 'Pengingat mati'}`}
             open={openSection === 'security'}
             onPress={() => toggle('security')}
             dark={dark}
           >
-            {!appLockEnabled && (
-              <TextInput
-                keyboardType="number-pad"
-                secureTextEntry
-                maxLength={6}
-                placeholder="PIN cadangan (4–6 digit)"
-                placeholderTextColor={mutedText}
-                value={pinDraft}
-                onChangeText={setPinDraft}
-                style={inputStyle}
+            <Copy style={{ color: mutedText }}>Sidik jari / Biometrik</Copy>
+            <Copy style={{ color: mutedText }}>
+              {biometricStatus === 'ready'
+                ? biometricEnabled
+                  ? 'Kunci biometrik aktif. Gunakan sidik jari atau wajah saat membuka aplikasi. Tidak ada PIN; jika biometrik gagal, masuk dengan email dan kata sandi.'
+                  : 'Kunci aplikasi dengan sidik jari atau wajah. Tidak ada PIN cadangan; jika biometrik gagal, masuk dengan email dan kata sandi.'
+                : biometricStatus === 'unenrolled'
+                  ? biometricEnabled
+                    ? 'Biometrik belum terdaftar di HP ini. Daftarkan sidik jari atau wajah, atau masuk ulang dengan email dan kata sandi saat aplikasi terkunci.'
+                    : 'Daftarkan sidik jari atau wajah di pengaturan HP untuk mengaktifkan kunci biometrik.'
+                  : biometricStatus === 'checking'
+                    ? 'Memeriksa sensor biometrik...'
+                    : biometricEnabled
+                      ? 'Biometrik tidak tersedia di HP ini. Saat terkunci, masuk ulang dengan email dan kata sandi.'
+                      : 'Biometrik tidak tersedia di HP ini.'}
+            </Copy>
+            {(biometricStatus === 'ready' || biometricEnabled) && (
+              <Button
+                label={biometricEnabled ? 'Nonaktifkan Kunci Biometrik' : 'Aktifkan Kunci Biometrik'}
+                busy={savingLock}
+                onPress={() => void handleToggleBiometricLock()}
               />
             )}
-            <Button
-              label={appLockEnabled ? 'Nonaktifkan Kunci Aplikasi' : 'Aktifkan Kunci (Biometrik / PIN)'}
-              secondary
-              onPress={() => void handleToggleAppLock()}
-            />
             <Button
               label={dailyReminderEnabled ? 'Pengingat Harian 20:00: Aktif' : 'Aktifkan Pengingat Harian 20:00'}
               secondary
@@ -589,6 +677,55 @@ export default function Settings() {
               />
             ) : null}
           </SettingsRow>
+
+          <SettingsRow
+            icon={<RefreshCw size={19} color={dark ? colors.secondary : colors.primary} />}
+            title="Pembaruan Aplikasi"
+            subtitle={
+              updateStatus === 'ready'
+                ? 'Pembaruan siap dipasang'
+                : `Versi ${appVersion} · Pembaruan OTA`
+            }
+            subtitleColor={updateStatus === 'ready' ? (dark ? colors.secondary : '#059669') : undefined}
+            subtitleBold={updateStatus === 'ready'}
+            open={openSection === 'update'}
+            onPress={() => toggle('update')}
+            dark={dark}
+          >
+            <Copy style={{ color: mutedText }}>
+              Versi saat ini: {appVersion}
+              {Updates.channel ? ` · Kanal ${Updates.channel}` : ''}
+            </Copy>
+            <Copy style={{ color: mutedText, fontSize: 13 }}>
+              {Updates.isEnabled
+                ? 'Periksa dan pasang pembaruan aplikasi tanpa mengunduh ulang APK.'
+                : 'Pembaruan OTA hanya aktif pada aplikasi hasil build EAS, bukan Expo Go atau mode pengembangan.'}
+            </Copy>
+            {updateMessage ? (
+              <Copy
+                accessibilityLiveRegion="polite"
+                style={{
+                  color: updateStatus === 'error' ? colors.dangerInk : mutedText,
+                  fontSize: 13,
+                }}
+              >
+                {updateMessage}
+              </Copy>
+            ) : null}
+            {updateStatus === 'ready' ? (
+              <Button
+                label="Pasang & Muat Ulang"
+                busy={updateBusy}
+                onPress={() => void handleApplyUpdate()}
+              />
+            ) : (
+              <Button
+                label="Periksa Pembaruan"
+                busy={updateBusy}
+                onPress={() => void handleCheckForUpdate()}
+              />
+            )}
+          </SettingsRow>
         </View>
       </ScrollView>
 
@@ -599,7 +736,7 @@ export default function Settings() {
             accessibilityRole="button"
             accessibilityLabel="Keluar dari akun"
             onPress={() => setVisible(true)}
-            style={styles.logoutBtn}
+            style={[styles.logoutBtn, { backgroundColor: dark ? '#52647D' : colors.muted }]}
           >
             <LogOut size={18} color={colors.white} />
             <Copy style={styles.logoutBtnText} numberOfLines={1}>
@@ -813,7 +950,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: spacing.sm,
-    backgroundColor: '#EA580C',
     borderRadius: radius.sm,
     minHeight: 52,
     paddingHorizontal: spacing.md,

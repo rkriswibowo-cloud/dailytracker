@@ -12,11 +12,12 @@ import { usePreferences } from '../../stores/preferences';
 import { colors, font, spacing } from '../../theme/tokens';
 import { authMessage, login, register, resetPassword } from './actions';
 import { AuthFrame } from './AuthFrame';
+import { saveQuickLogin } from './quick-login';
 
 type Mode = 'login' | 'register' | 'reset';
 
 const fields = {
-  login: { title: 'Login', subtitle: 'Selamat datang! Silakan masuk ke akun Anda.', action: 'Masuk' },
+  login: { title: 'Selamat datang kembali', subtitle: 'Masuk ke akun DailySpend Anda.', action: 'Masuk' },
   register: { title: 'Buat Akun', subtitle: 'Gunakan email aktif untuk pendaftaran akun Anda.', action: 'Daftar' },
   reset: { title: 'Lupa Sandi', subtitle: 'Masukkan email yang terdaftar untuk mengatur ulang.', action: 'Kirim' },
 };
@@ -39,7 +40,7 @@ export function AuthForm({ mode, onBack }: { mode: Mode; onBack?: () => void }) 
   const secondaryBg = dark ? '#1E293B' : '#F8FAFC';
   const secondaryBorder = dark ? '#334155' : '#E2E8F0';
   const secondaryText = dark ? '#E2E8F0' : '#0F172A';
-  const primaryBg = dark ? colors.primary : '#111827';
+  const primaryBg = dark ? colors.primary : '#10457A';
 
   async function submit() {
     if (inFlight.current) return;
@@ -61,7 +62,10 @@ export function AuthForm({ mode, onBack }: { mode: Mode; onBack?: () => void }) 
     setError('');
     try {
       if (mode === 'register') await register(address, password);
-      if (mode === 'login') await login(address, password);
+      if (mode === 'login') {
+        await login(address, password);
+        await saveQuickLogin(address, password);
+      }
       if (mode === 'reset') {
         await resetPassword(address);
         notify('info', 'Periksa kotak masuk untuk tautan pengaturan ulang.');

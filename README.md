@@ -42,6 +42,18 @@ The Android package ID is the PRD proposal and should be confirmed before releas
 
 The dependency audit reports three high findings in the same Expo Router URL-decoding chain and seven moderate findings. Resolve the [URL-decoding advisory](https://github.com/advisories/GHSA-qr28-fpjm-wq7f) with a compatible Expo Router update and recheck the dependency audit before release. The lockfile applies the compatible PostCSS selector parser patch.
 
+## OTA updates (EAS Update)
+
+The app uses `expo-updates` with the `appVersion` runtime policy. Both profiles produce APKs for direct installation. Each checks its own channel on launch. Configure the `EXPO_PUBLIC_*` variables listed in `.env.example` in each EAS environment before building or publishing.
+
+1. Build and install the preview APK once after adding OTA support or changing channels with `npx eas-cli build --profile preview --platform android`.
+2. Publish compatible JS and asset changes with `npx eas-cli update --platform android --channel preview --environment preview --message "Deskripsi perubahan"`.
+3. In the app, open **Pengaturan → Pembaruan Aplikasi → Periksa Pembaruan**, then **Pasang & Muat Ulang**. On launch, the app also checks for updates automatically.
+
+For production, build and install the APK with `npx eas-cli build --profile production --platform android`. After testing on preview, publish the same revision with `npx eas-cli update --platform android --channel production --environment production --message "Deskripsi perubahan"`.
+
+For native dependency, permission, or plugin changes, bump `version` in `app.config.ts` and rebuild each affected APK before publishing updates for the new runtime.
+
 ## Implementation sequence
 
 Phase 1 adds the emerald and Plus Jakarta Sans design system, animated splash, Firebase session handling, login, registration, email verification and password reset, protected tabs, and the transaction sheet entry point. Its gate covers on-device auth and navigation.

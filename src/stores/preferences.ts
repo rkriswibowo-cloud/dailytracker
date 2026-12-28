@@ -6,9 +6,11 @@ export type ThemeMode = 'light' | 'dark';
 type PreferencesState = {
   theme: ThemeMode;
   appLockEnabled: boolean;
+  biometricEnabled: boolean;
   dailyReminderEnabled: boolean;
   loginWallpaperUri: string | null;
   hydrated: boolean;
+  hydrationFailed: boolean;
   hydrate: () => Promise<void>;
   setTheme: (theme: ThemeMode) => Promise<void>;
   setAppLockEnabled: (enabled: boolean) => Promise<void>;
@@ -24,9 +26,11 @@ const WALLPAPER_KEY = 'dailyspend.login_wallpaper';
 export const usePreferences = create<PreferencesState>((set) => ({
   theme: 'light',
   appLockEnabled: false,
+  biometricEnabled: false,
   dailyReminderEnabled: false,
   loginWallpaperUri: null,
   hydrated: false,
+  hydrationFailed: false,
 
   async hydrate() {
     try {
@@ -36,15 +40,19 @@ export const usePreferences = create<PreferencesState>((set) => ({
         AsyncStorage.getItem(REMINDER_KEY),
         AsyncStorage.getItem(WALLPAPER_KEY),
       ]);
+      // Mode lama 'pin' tidak lagi didukung: kunci aplikasi sekarang hanya biometrik.
+      const biometricLockEnabled = lockRaw === 'true';
       set({
         theme: themeRaw === 'dark' ? 'dark' : 'light',
-        appLockEnabled: lockRaw === 'true',
+        appLockEnabled: biometricLockEnabled,
+        biometricEnabled: biometricLockEnabled,
         dailyReminderEnabled: reminderRaw === 'true',
         loginWallpaperUri: wallpaperRaw || null,
         hydrated: true,
+        hydrationFailed: false,
       });
     } catch {
-      set({ hydrated: true });
+      set({ hydrationFailed: true });
     }
   },
 
@@ -54,8 +62,8 @@ export const usePreferences = create<PreferencesState>((set) => ({
   },
 
   async setAppLockEnabled(enabled) {
-    set({ appLockEnabled: enabled });
     await AsyncStorage.setItem(LOCK_KEY, enabled ? 'true' : 'false').catch(() => {});
+    set({ appLockEnabled: enabled, biometricEnabled: enabled });
   },
 
   async setDailyReminderEnabled(enabled) {

@@ -1,3 +1,4 @@
+import { Batik, ocean } from './Batik';
 import { LinearGradient } from 'expo-linear-gradient';
 import ArrowLeft from 'lucide-react-native/icons/arrow-left';
 import type { ReactNode } from 'react';
@@ -24,7 +25,9 @@ export function AuthFrame({
   const loginWallpaperUri = usePreferences((s) => s.loginWallpaperUri);
   const dark = usePreferences((s) => s.theme === 'dark');
 
-  const heroHeight = Math.round(Math.min(Math.max(screenHeight * 0.42, 250), 390));
+  // Balance the shorter sheet above and below the form on taller screens.
+  const inset = Math.round(Math.min(76, Math.max(0, (screenHeight - 730) / 2)));
+  const heroHeight = inset + Math.round(Math.min(Math.max(screenHeight * 0.22, 144), 205));
   const sheetBg = dark ? '#0F172A' : colors.white;
   const titleColor = dark ? '#F8FAFC' : '#0F172A';
   const subtitleColor = dark ? '#94A3B8' : '#64748B';
@@ -41,6 +44,7 @@ export function AuthFrame({
             <Copy style={styles.brandPillText}>DailySpend</Copy>
           </View>
         )}
+        {onBack && <Copy style={styles.brandPillText}>DailySpend</Copy>}
       </View>
     </View>
   );
@@ -61,7 +65,7 @@ export function AuthFrame({
           </ImageBackground>
         ) : (
           <LinearGradient
-            colors={['#051136', '#0C358A', '#1759C4']}
+            colors={ocean}
             start={{ x: 0.2, y: 0 }}
             end={{ x: 0.8, y: 1 }}
             style={[styles.hero, { height: heroHeight }]}
@@ -74,10 +78,10 @@ export function AuthFrame({
           entering={FadeInDown.duration(260).reduceMotion(ReduceMotion.System)}
           style={[
             styles.sheet,
-            { backgroundColor: sheetBg, paddingBottom: Math.max(insets.bottom, 24) + spacing.lg },
+            { backgroundColor: sheetBg, paddingBottom: 0 },
           ]}
         >
-          <View style={styles.sheetInner}>
+          <View style={[styles.sheetInner, { paddingBottom: spacing.sm + inset }]}>
             <View style={styles.header}>
               <Copy accessibilityRole="header" style={[styles.title, { color: titleColor }]}>
                 {title}
@@ -86,6 +90,7 @@ export function AuthFrame({
             </View>
             {children}
           </View>
+          <Batik footer />
         </Animated.View>
       </ScrollView>
     </KeyboardAvoidingView>
@@ -97,8 +102,8 @@ const styles = StyleSheet.create({
   scrollContent: { flexGrow: 1 },
   hero: { width: '100%' },
   wallpaperTint: { flex: 1, backgroundColor: 'rgba(5, 17, 54, 0.24)' },
-  heroInner: { flex: 1, paddingHorizontal: spacing.lg },
-  topRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  heroInner: { flex: 1 },
+  topRow: { paddingHorizontal: spacing.xl, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   backBtn: {
     width: 42,
     height: 42,
@@ -116,7 +121,7 @@ const styles = StyleSheet.create({
   brandPillText: {
     color: colors.white,
     fontFamily: font.semibold,
-    fontSize: 12,
+    fontSize: 18,
     letterSpacing: 0.4,
   },
   sheet: {
@@ -124,12 +129,15 @@ const styles = StyleSheet.create({
     marginTop: -32,
     borderTopLeftRadius: 32,
     borderTopRightRadius: 32,
-    paddingHorizontal: spacing.xl,
-    paddingTop: 28,
+
+    paddingTop: 40,
   },
   sheetInner: {
+    flexGrow: 1,
+    justifyContent: 'center',
     width: '100%',
-    maxWidth: 420,
+    maxWidth: 460,
+    paddingHorizontal: spacing.xl,
     alignSelf: 'center',
     gap: spacing.md,
   },

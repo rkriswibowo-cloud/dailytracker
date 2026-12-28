@@ -1,13 +1,22 @@
 import type { ExpoConfig } from 'expo/config';
 
+const easProjectId = '834733c0-594f-4083-9735-60839edce402';
+
 const config: ExpoConfig = {
   name: 'DailySpend',
   slug: 'dailyspend',
   scheme: 'dailyspend',
   version: '0.1.0',
+  runtimeVersion: { policy: 'appVersion' },
   platforms: ['android'],
   userInterfaceStyle: 'automatic',
   icon: './assets/icon.png',
+  updates: {
+    url: `https://u.expo.dev/${easProjectId}`,
+    enabled: true,
+    checkAutomatically: 'ON_LOAD',
+    fallbackToCacheTimeout: 3000,
+  },
   android: {
     package: 'com.ronykriswibowo.dailyspend',
     adaptiveIcon: {
@@ -20,7 +29,8 @@ const config: ExpoConfig = {
     'expo-font',
     'expo-sqlite',
     'expo-secure-store',
-    'expo-local-authentication',
+    ['expo-local-authentication', { faceIDPermission: 'Izinkan DailySpend menggunakan Face ID untuk membuka aplikasi.' }],
+    'expo-updates',
     'expo-notifications',
     '@react-native-community/datetimepicker',
     ['expo-image-picker', {
@@ -31,7 +41,7 @@ const config: ExpoConfig = {
   ],
   extra: {
     eas: {
-      projectId: '834733c0-594f-4083-9735-60839edce402',
+      projectId: easProjectId,
     },
   },
 };

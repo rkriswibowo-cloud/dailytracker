@@ -5,11 +5,12 @@ import { PlusJakartaSans_600SemiBold } from '@expo-google-fonts/plus-jakarta-san
 import { PlusJakartaSans_700Bold } from '@expo-google-fonts/plus-jakarta-sans/700Bold';
 import { useFonts } from 'expo-font';
 import { Stack } from 'expo-router';
-import { useEffect } from 'react';
-import { StatusBar } from 'react-native';
+import { useEffect, useState } from 'react';
+import Motion, { FadeOut, useReducedMotion } from 'react-native-reanimated';
+import { StatusBar, StyleSheet } from 'react-native';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppToast } from '../src/components/ui/AppToast';
-import { Splash } from '../src/components/ui/Splash';
+import { INTRO_MS, Splash } from '../src/components/ui/Splash';
 import { SessionProvider, useSession } from '../src/features/auth/session';
 import { sessionRoute } from '../src/features/auth/session-route';
 import { usePreferences } from '../src/stores/preferences';
@@ -27,8 +28,21 @@ function Routes() {
     JakartaBold: PlusJakartaSans_700Bold,
   });
 
-  if (route === 'splash' || (!fontsLoaded && !fontError)) {
-    return <><StatusBar barStyle="light-content" /><Splash /></>;
+  const reduced = useReducedMotion();
+  const [introDone, setIntroDone] = useState(reduced);
+  useEffect(() => {
+    if (reduced) return;
+    const timer = setTimeout(() => setIntroDone(true), INTRO_MS);
+    return () => clearTimeout(timer);
+  }, [reduced]);
+
+  if (!introDone || route === 'splash' || (!fontsLoaded && !fontError)) {
+    return <>
+      <StatusBar barStyle="light-content" />
+      <Motion.View style={[StyleSheet.absoluteFill, { zIndex: 10 }]} exiting={reduced ? undefined : FadeOut.duration(200)}>
+        <Splash reduced={reduced} fontsLoaded={fontsLoaded} />
+      </Motion.View>
+    </>;
   }
 
   const destination = route === 'auth' ? '(auth)' : route === 'verify' ? 'verify-email' : '(tabs)';
