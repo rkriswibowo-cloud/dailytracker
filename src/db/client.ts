@@ -1,6 +1,6 @@
 import { openDatabaseAsync, type SQLiteDatabase } from 'expo-sqlite';
 
-const DB_VERSION = 3;
+const DB_VERSION = 4;
 const dbCache = new Map<string, Promise<SQLiteDatabase>>();
 
 function sanitizeUid(uid: string): string {
@@ -127,6 +127,39 @@ async function migrate(db: SQLiteDatabase): Promise<void> {
           created_at TEXT NOT NULL,
           FOREIGN KEY (user_id) REFERENCES users(user_id) ON DELETE CASCADE
         );
+      `);
+    }
+    if (current < 4) {
+      await db.execAsync(`
+        CREATE TABLE IF NOT EXISTS savings_banks (
+          id TEXT PRIMARY KEY,
+          user_id TEXT NOT NULL,
+          name TEXT NOT NULL,
+          color TEXT NOT NULL DEFAULT '#0F766E',
+          created_at TEXT NOT NULL,
+          updated_at TEXT NOT NULL,
+          deleted_at TEXT,
+          FOREIGN KEY (user_id) REFERENCES users(user_id) ON DELETE CASCADE
+        );
+
+        CREATE TABLE IF NOT EXISTS savings_entries (
+          id TEXT PRIMARY KEY,
+          user_id TEXT NOT NULL,
+          bank_id TEXT NOT NULL,
+          month_key TEXT NOT NULL,
+          amount INTEGER NOT NULL,
+          note TEXT,
+          created_at TEXT NOT NULL,
+          updated_at TEXT NOT NULL,
+          deleted_at TEXT,
+          FOREIGN KEY (user_id) REFERENCES users(user_id) ON DELETE CASCADE,
+          FOREIGN KEY (bank_id) REFERENCES savings_banks(id)
+        );
+
+        CREATE INDEX IF NOT EXISTS idx_savings_entries_user_month
+          ON savings_entries(user_id, month_key);
+        CREATE INDEX IF NOT EXISTS idx_savings_entries_user_bank
+          ON savings_entries(user_id, bank_id);
       `);
     }
     await db.execAsync(`PRAGMA user_version = ${DB_VERSION};`);

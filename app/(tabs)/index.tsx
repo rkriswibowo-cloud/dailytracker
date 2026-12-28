@@ -4,7 +4,9 @@ import ArrowDownRight from 'lucide-react-native/icons/arrow-down-right';
 import ArrowUpDown from 'lucide-react-native/icons/arrow-up-down';
 import ArrowUpRight from 'lucide-react-native/icons/arrow-up-right';
 import Bell from 'lucide-react-native/icons/bell';
+import ChevronRight from 'lucide-react-native/icons/chevron-right';
 import Eye from 'lucide-react-native/icons/eye';
+import Landmark from 'lucide-react-native/icons/landmark';
 import Wallet from 'lucide-react-native/icons/wallet';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
@@ -30,14 +32,33 @@ const periodOrder: Record<PeriodKind, number> = { daily: 0, weekly: 1, monthly: 
 
 export default function Home() {
   const { user } = useSession();
-  const { transactions, categories, budgets, pendingCount, loading, openAddSheet, openEditSheet } =
-    useFinanceStore();
+  const {
+    transactions,
+    categories,
+    budgets,
+    savingsBanks,
+    savingsEntries,
+    pendingCount,
+    loading,
+    openAddSheet,
+    openEditSheet,
+  } = useFinanceStore();
   const dark = usePreferences((s) => s.theme === 'dark');
   const { top } = useSafeAreaInsets();
   const [period, setPeriod] = useState<PeriodKind>('daily');
   const [notifyOpen, setNotifyOpen] = useState(false);
   const [cardModalOpen, setCardModalOpen] = useState(false);
   const today = localDateInJakarta();
+  const currentMonth = today.slice(0, 7);
+
+  const savingsTotal = useMemo(
+    () => savingsEntries.reduce((sum, entry) => sum + entry.amount, 0),
+    [savingsEntries],
+  );
+  const savingsThisMonth = useMemo(
+    () => savingsEntries.filter((e) => e.month_key === currentMonth).reduce((sum, e) => sum + e.amount, 0),
+    [savingsEntries, currentMonth],
+  );
 
   const categoryMap = useMemo(
     () => new Map(categories.map((cat) => [cat.id, cat])),
@@ -280,6 +301,32 @@ export default function Home() {
             <Copy style={[styles.actionText, dark && { color: colors.white }]}>Atur Batas</Copy>
           </Pressable>
         </View>
+
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Buka Tabungan Abadi"
+          onPress={() => router.push('/savings')}
+          style={[
+            styles.savingsCard,
+            dark && styles.surfaceDark,
+          ]}
+        >
+          <View style={styles.savingsIconWrap}>
+            <Landmark size={20} color="#047857" />
+          </View>
+          <View style={{ flex: 1, gap: 2 }}>
+            <Copy style={[styles.savingsLabel, dark && { color: '#94A3B8' }]}>
+              Tabungan Abadi · {savingsBanks.length} Bank
+            </Copy>
+            <Copy style={[styles.savingsAmount, dark && { color: colors.white }]}>
+              {formatIDR(savingsTotal)}
+            </Copy>
+            <Copy style={{ fontSize: 12, color: dark ? '#34D399' : '#047857', fontFamily: font.semibold }}>
+              Bulan ini +{formatIDR(savingsThisMonth)}
+            </Copy>
+          </View>
+          <ChevronRight size={20} color={dark ? '#94A3B8' : colors.muted} />
+        </Pressable>
 
         <View style={styles.section}>
           <View style={styles.sectionHeader}>
@@ -648,4 +695,32 @@ const styles = StyleSheet.create({
   modalTitle: { fontFamily: font.bold, fontSize: 20, color: colors.ink },
   notifyItem: { gap: 4 },
   notifyLabel: { fontFamily: font.bold, fontSize: 14, color: colors.ink },
+  savingsCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+    backgroundColor: colors.white,
+    borderRadius: radius.lg,
+    borderWidth: 1,
+    borderColor: colors.border,
+    padding: spacing.md,
+  },
+  savingsIconWrap: {
+    width: 44,
+    height: 44,
+    borderRadius: 14,
+    backgroundColor: '#D1FAE5',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  savingsLabel: {
+    fontFamily: font.semibold,
+    fontSize: 12,
+    color: colors.muted,
+  },
+  savingsAmount: {
+    fontFamily: font.bold,
+    fontSize: 19,
+    color: colors.ink,
+  },
 });

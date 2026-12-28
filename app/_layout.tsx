@@ -52,7 +52,10 @@ function Routes() {
     <Stack screenOptions={{ headerShown: false, animation: 'fade' }}>
       <Stack.Protected guard={route === 'auth'} redirectTo={destination}><Stack.Screen name="(auth)" /></Stack.Protected>
       <Stack.Protected guard={route === 'verify'} redirectTo={destination}><Stack.Screen name="verify-email" /></Stack.Protected>
-      <Stack.Protected guard={route === 'tabs'} redirectTo={destination}><Stack.Screen name="(tabs)" /></Stack.Protected>
+      <Stack.Protected guard={route === 'tabs'} redirectTo={destination}>
+        <Stack.Screen name="(tabs)" />
+        <Stack.Screen name="savings" options={{ animation: 'slide_from_right' }} />
+      </Stack.Protected>
     </Stack>
     <AppToast topOffset={insets.top + 8} />
   </>;

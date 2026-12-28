@@ -8,6 +8,8 @@ import {
   countPendingOutbox,
   createCategory,
   createExpense,
+  createSavingsBank,
+  createSavingsEntry,
   ensureUserSeeded,
   getSyncStatus,
   listAlertKeys,
@@ -15,6 +17,8 @@ import {
   listCategories,
   listConflicts,
   listPendingOutbox,
+  listSavingsBanks,
+  listSavingsEntries,
   listTransactions,
   markAlertFired,
   markOutboxRetry,
@@ -23,12 +27,16 @@ import {
   saveSyncCursor,
   softDeleteCategory,
   softDeleteExpense,
+  softDeleteSavingsBank,
+  softDeleteSavingsEntry,
   updateExpense,
   updateLocalProfile,
   upsertBudget,
   type BudgetPeriod,
   type BudgetRecord,
   type CategoryRecord,
+  type SavingsBankRecord,
+  type SavingsEntryRecord,
 } from '../db/repositories';
 import { periodBudgetStatus } from '../features/budgets/budget-calc';
 import type { TransactionRecord } from '../features/transactions/calculations';
@@ -46,6 +54,8 @@ type FinanceState = {
   categories: CategoryRecord[];
   transactions: TransactionRecord[];
   budgets: BudgetRecord[];
+  savingsBanks: SavingsBankRecord[];
+  savingsEntries: SavingsEntryRecord[];
   firedAlerts: string[];
   sheetOpen: boolean;
   editingTx: TransactionRecord | null;
@@ -55,6 +65,10 @@ type FinanceState = {
   removeExpense: (id: string) => Promise<void>;
   addCategory: (input: { name: string; icon?: string; color?: string }) => Promise<CategoryRecord>;
   removeCategory: (id: string) => Promise<void>;
+  addSavingsBank: (name: string) => Promise<SavingsBankRecord>;
+  removeSavingsBank: (id: string) => Promise<void>;
+  addSavingsEntry: (input: { bankId: string; monthKey: string; amount: number; note?: string | null }) => Promise<SavingsEntryRecord>;
+  removeSavingsEntry: (id: string) => Promise<void>;
   saveBudget: (input: { period: BudgetPeriod; periodStart: string; amount: number }) => Promise<void>;
   checkDailyAlert: (targetDate?: string) => Promise<void>;
   syncNow: (idToken: string) => Promise<void>;
@@ -78,6 +92,8 @@ export const useFinanceStore = create<FinanceState>((set, get) => ({
   categories: [],
   transactions: [],
   budgets: [],
+  savingsBanks: [],
+  savingsEntries: [],
   firedAlerts: [],
   sheetOpen: false,
   editingTx: null,
@@ -86,10 +102,22 @@ export const useFinanceStore = create<FinanceState>((set, get) => ({
     set({ loading: true, userId });
     try {
       await ensureUserSeeded(userId, email, displayName);
-      const [categories, transactions, budgets, firedAlerts, pendingCount, syncStatus, conflicts] = await Promise.all([
+      const [
+        categories,
+        transactions,
+        budgets,
+        savingsBanks,
+        savingsEntries,
+        firedAlerts,
+        pendingCount,
+        syncStatus,
+        conflicts,
+      ] = await Promise.all([
         listCategories(userId),
         listTransactions(userId),
         listBudgets(userId),
+        listSavingsBanks(userId),
+        listSavingsEntries(userId),
         listAlertKeys(userId),
         countPendingOutbox(userId),
         getSyncStatus(userId),
@@ -100,6 +128,8 @@ export const useFinanceStore = create<FinanceState>((set, get) => ({
           categories,
           transactions,
           budgets,
+          savingsBanks,
+          savingsEntries,
           firedAlerts,
           pendingCount,
           lastSyncAt: syncStatus.lastSuccessAt,
@@ -166,6 +196,46 @@ export const useFinanceStore = create<FinanceState>((set, get) => ({
     set((state) => ({
       categories: state.categories.filter((c) => c.id !== id),
       pendingCount,
+    }));
+  },
+
+  async addSavingsBank(name) {
+    const { userId } = get();
+    if (!userId) throw new Error('Sesi belum siap.');
+    const created = await createSavingsBank(userId, name);
+    set((state) => ({
+      savingsBanks: [...state.savingsBanks, created].sort((a, b) => a.name.localeCompare(b.name)),
+    }));
+    return created;
+  },
+
+  async removeSavingsBank(id) {
+    const { userId } = get();
+    if (!userId) throw new Error('Sesi belum siap.');
+    await softDeleteSavingsBank(userId, id);
+    set((state) => ({
+      savingsBanks: state.savingsBanks.filter((b) => b.id !== id),
+    }));
+  },
+
+  async addSavingsEntry(input) {
+    const { userId } = get();
+    if (!userId) throw new Error('Sesi belum siap.');
+    const created = await createSavingsEntry(userId, input);
+    set((state) => ({
+      savingsEntries: [created, ...state.savingsEntries].sort((a, b) =>
+        b.month_key.localeCompare(a.month_key) || b.created_at.localeCompare(a.created_at),
+      ),
+    }));
+    return created;
+  },
+
+  async removeSavingsEntry(id) {
+    const { userId } = get();
+    if (!userId) throw new Error('Sesi belum siap.');
+    await softDeleteSavingsEntry(userId, id);
+    set((state) => ({
+      savingsEntries: state.savingsEntries.filter((e) => e.id !== id),
     }));
   },
 
@@ -381,6 +451,8 @@ export const useFinanceStore = create<FinanceState>((set, get) => ({
       categories: [],
       transactions: [],
       budgets: [],
+      savingsBanks: [],
+      savingsEntries: [],
       firedAlerts: [],
       sheetOpen: false,
       editingTx: null,

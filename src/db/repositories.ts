@@ -29,6 +29,12 @@ const defaultCategories: { id: string; name: string; icon: string; color: string
   { id: 'default-lainnya', name: 'Lainnya', icon: 'tag', color: '#64748B' },
 ];
 
+const defaultSavingsBanks: { id: string; name: string; color: string }[] = [
+  { id: 'bank-btn', name: 'BTN', color: '#0284C7' },
+  { id: 'bank-mandiri', name: 'Mandiri', color: '#F59E0B' },
+  { id: 'bank-bri', name: 'BRI', color: '#1D4ED8' },
+];
+
 export async function ensureUserSeeded(userId: string, email: string, displayName?: string | null): Promise<void> {
   const db = await getUserDatabase(userId);
   const now = new Date().toISOString();
@@ -49,6 +55,20 @@ export async function ensureUserSeeded(userId: string, email: string, displayNam
           `INSERT OR IGNORE INTO categories (id, user_id, name, type, icon, color, archived, created_at, updated_at, version)
            VALUES (?, ?, ?, 'expense', ?, ?, 0, ?, ?, 1)`,
           [item.id, userId, item.name, item.icon, item.color, now, now],
+        );
+      }
+    }
+
+    const bankCountRow = await db.getFirstAsync<{ total: number }>(
+      `SELECT COUNT(*) AS total FROM savings_banks WHERE user_id = ? AND deleted_at IS NULL`,
+      [userId],
+    );
+    if ((bankCountRow?.total ?? 0) === 0) {
+      for (const bank of defaultSavingsBanks) {
+        await db.runAsync(
+          `INSERT OR IGNORE INTO savings_banks (id, user_id, name, color, created_at, updated_at)
+           VALUES (?, ?, ?, ?, ?, ?)`,
+          [`${bank.id}-${userId}`, userId, bank.name, bank.color, now, now],
         );
       }
     }
@@ -550,4 +570,126 @@ export async function resolveConflictChoice(
     );
     await db.runAsync(`DELETE FROM sync_conflicts WHERE id = ? AND user_id = ?`, [conflictId, userId]);
   });
+}
+
+export type SavingsBankRecord = {
+  id: string;
+  user_id: string;
+  name: string;
+  color: string;
+  created_at: string;
+  updated_at: string;
+  deleted_at: string | null;
+};
+
+export type SavingsEntryRecord = {
+  id: string;
+  user_id: string;
+  bank_id: string;
+  month_key: string;
+  amount: number;
+  note: string | null;
+  created_at: string;
+  updated_at: string;
+  deleted_at: string | null;
+};
+
+const BANK_COLORS = ['#0284C7', '#F59E0B', '#1D4ED8', '#0F766E', '#7C3AED', '#DB2777', '#059669', '#EA580C'];
+
+export async function listSavingsBanks(userId: string): Promise<SavingsBankRecord[]> {
+  const db = await getUserDatabase(userId);
+  return db.getAllAsync<SavingsBankRecord>(
+    `SELECT * FROM savings_banks WHERE user_id = ? AND deleted_at IS NULL ORDER BY name ASC`,
+    [userId],
+  );
+}
+
+export async function createSavingsBank(userId: string, name: string): Promise<SavingsBankRecord> {
+  const trimmed = name.trim();
+  if (!trimmed) throw new Error('Nama bank wajib diisi.');
+  const db = await getUserDatabase(userId);
+  const now = new Date().toISOString();
+  const id = randomUUID();
+  const existing = await listSavingsBanks(userId);
+  const color = BANK_COLORS[existing.length % BANK_COLORS.length];
+
+  await db.runAsync(
+    `INSERT INTO savings_banks (id, user_id, name, color, created_at, updated_at)
+     VALUES (?, ?, ?, ?, ?, ?)`,
+    [id, userId, trimmed, color, now, now],
+  );
+  const created = await db.getFirstAsync<SavingsBankRecord>(
+    `SELECT * FROM savings_banks WHERE id = ? AND user_id = ?`,
+    [id, userId],
+  );
+  if (!created) throw new Error('Bank gagal disimpan.');
+  return created;
+}
+
+export async function softDeleteSavingsBank(userId: string, id: string): Promise<void> {
+  const db = await getUserDatabase(userId);
+  const now = new Date().toISOString();
+  await db.withTransactionAsync(async () => {
+    const countRow = await db.getFirstAsync<{ total: number }>(
+      `SELECT COUNT(*) AS total FROM savings_banks WHERE user_id = ? AND deleted_at IS NULL`,
+      [userId],
+    );
+    if ((countRow?.total ?? 0) <= 1) {
+      throw new Error('Minimal harus ada satu bank penyimpanan.');
+    }
+    await db.runAsync(
+      `UPDATE savings_banks SET deleted_at = ?, updated_at = ? WHERE id = ? AND user_id = ?`,
+      [now, now, id, userId],
+    );
+  });
+}
+
+export async function listSavingsEntries(userId: string): Promise<SavingsEntryRecord[]> {
+  const db = await getUserDatabase(userId);
+  return db.getAllAsync<SavingsEntryRecord>(
+    `SELECT * FROM savings_entries
+     WHERE user_id = ? AND deleted_at IS NULL
+     ORDER BY month_key DESC, created_at DESC`,
+    [userId],
+  );
+}
+
+export async function createSavingsEntry(
+  userId: string,
+  input: { bankId: string; monthKey: string; amount: number; note?: string | null },
+): Promise<SavingsEntryRecord> {
+  if (!Number.isSafeInteger(input.amount) || input.amount <= 0) {
+    throw new Error('Nominal tabungan harus lebih dari 0.');
+  }
+  if (!/^\d{4}-\d{2}$/.test(input.monthKey)) {
+    throw new Error('Format bulan tidak valid (YYYY-MM).');
+  }
+  if (!input.bankId) {
+    throw new Error('Pilih bank penyimpanan.');
+  }
+  const db = await getUserDatabase(userId);
+  const now = new Date().toISOString();
+  const id = randomUUID();
+  const note = input.note?.trim() || null;
+
+  await db.runAsync(
+    `INSERT INTO savings_entries (id, user_id, bank_id, month_key, amount, note, created_at, updated_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+    [id, userId, input.bankId, input.monthKey, input.amount, note, now, now],
+  );
+  const created = await db.getFirstAsync<SavingsEntryRecord>(
+    `SELECT * FROM savings_entries WHERE id = ? AND user_id = ?`,
+    [id, userId],
+  );
+  if (!created) throw new Error('Tabungan gagal disimpan.');
+  return created;
+}
+
+export async function softDeleteSavingsEntry(userId: string, id: string): Promise<void> {
+  const db = await getUserDatabase(userId);
+  const now = new Date().toISOString();
+  await db.runAsync(
+    `UPDATE savings_entries SET deleted_at = ?, updated_at = ? WHERE id = ? AND user_id = ?`,
+    [now, now, id, userId],
+  );
 }
