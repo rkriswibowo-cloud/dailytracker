@@ -1,11 +1,10 @@
 import { LinearGradient } from 'expo-linear-gradient';
 import Landmark from 'lucide-react-native/icons/landmark';
 import Wifi from 'lucide-react-native/icons/wifi';
-import { Modal, Pressable, StyleSheet, View } from 'react-native';
+import { Image, Modal, Pressable, StyleSheet, View } from 'react-native';
 import { colors, font, radius, spacing } from '../../theme/tokens';
 import { formatIDR } from '../../utils/money';
 import { Button, Copy } from '../ui/ui';
-import { getSavingsBatikGradient, SavingsBatikMotif } from './SavingsBatikCard';
 
 export type BankBreakdownItem = {
   id: string;
@@ -37,7 +36,6 @@ export function BatikCardModal({
   bankBreakdown,
   dark,
 }: Props) {
-  const gradientColors = getSavingsBatikGradient(dark);
   const modalBg = dark ? '#0F172A' : colors.white;
   const inkText = dark ? colors.white : colors.ink;
   const mutedText = dark ? '#94A3B8' : colors.muted;
@@ -60,43 +58,35 @@ export function BatikCardModal({
             <Copy accessibilityRole="header" style={[styles.sheetTitle, { color: inkText }]}>
               Kartu Tabungan Abadi
             </Copy>
-            <Copy style={{ color: mutedText, fontSize: 12 }}>Platinum Batik</Copy>
+            <Copy style={{ color: mutedText, fontSize: 12 }}>Batik Nusantara Edition</Copy>
           </View>
 
-          <LinearGradient
-            colors={gradientColors}
-            start={{ x: 0, y: 0 }}
-            end={{ x: 1, y: 1 }}
-            style={styles.card}
-          >
-            <SavingsBatikMotif id="modalSavingsKawung" />
+          <View style={styles.card}>
+            <Image
+              source={require('../../../assets/tabungan-card-bg.jpg')}
+              style={StyleSheet.absoluteFill}
+              resizeMode="cover"
+            />
+            <LinearGradient
+              colors={['rgba(3, 19, 48, 0.30)', 'rgba(3, 19, 48, 0.12)', 'rgba(3, 19, 48, 0.62)']}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 0, y: 1 }}
+              style={StyleSheet.absoluteFill}
+            />
 
             <View style={styles.cardTop}>
               <View style={styles.brandRow}>
                 <View style={styles.brandIcon}>
-                  <Landmark size={13} color="#F1F5F9" />
+                  <Landmark size={13} color="#FDE68A" />
                 </View>
                 <Copy style={styles.brandName}>TABUNGAN ABADI</Copy>
               </View>
               <View style={styles.nfcWrap}>
-                <Wifi size={18} color="rgba(241,245,249,0.85)" style={{ transform: [{ rotate: '90deg' }] }} />
+                <Wifi size={18} color="rgba(255,255,255,0.9)" style={{ transform: [{ rotate: '90deg' }] }} />
               </View>
             </View>
 
             <View style={styles.cardMid}>
-              <View style={styles.chipRow}>
-                <LinearGradient
-                  colors={['#E2E8F0', '#94A3B8']}
-                  start={{ x: 0, y: 0 }}
-                  end={{ x: 1, y: 1 }}
-                  style={styles.emvChip}
-                >
-                  <View style={styles.chipLineH} />
-                  <View style={styles.chipLineV} />
-                </LinearGradient>
-                <Copy style={styles.cardNum}>••••  ••••  ••••  {activeMonth.slice(0, 4)}</Copy>
-              </View>
-
               <View style={styles.amountBlock}>
                 <Copy style={styles.amountLabel}>Total Tabungan Terkumpul</Copy>
                 <Copy style={styles.amountValue}>{formatIDR(savingsTotal)}</Copy>
@@ -118,11 +108,11 @@ export function BatikCardModal({
                 <Copy style={styles.ownerText}>{activeMonth}</Copy>
               </View>
               <View style={styles.circles}>
-                <View style={[styles.circleMark, { backgroundColor: 'rgba(226,232,240,0.45)' }]} />
-                <View style={[styles.circleMark, { backgroundColor: 'rgba(248,250,252,0.82)', marginLeft: -10 }]} />
+                <View style={[styles.circleMark, { backgroundColor: 'rgba(253,230,138,0.5)' }]} />
+                <View style={[styles.circleMark, { backgroundColor: 'rgba(255,255,255,0.88)', marginLeft: -10 }]} />
               </View>
             </View>
-          </LinearGradient>
+          </View>
 
           <View style={[styles.bankBox, { backgroundColor: boxBg, borderColor }]}>
             <Copy style={[styles.bankBoxTitle, { color: mutedText }]}>Rincian per Bank</Copy>
@@ -181,13 +171,20 @@ const styles = StyleSheet.create({
   },
   sheetTitle: { fontFamily: font.bold, fontSize: 18 },
   card: {
-    borderRadius: 22,
+    borderRadius: 20,
     padding: spacing.lg,
-    minHeight: 215,
+    aspectRatio: 1.58,
+    width: '100%',
     justifyContent: 'space-between',
     overflow: 'hidden',
     borderWidth: 1,
-    borderColor: 'rgba(226, 232, 240, 0.28)',
+    borderColor: 'rgba(253, 230, 138, 0.35)',
+    backgroundColor: '#0A3B7A',
+    elevation: 8,
+    shadowColor: '#071A4B',
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.3,
+    shadowRadius: 12,
   },
   cardTop: {
     flexDirection: 'row',
@@ -199,36 +196,59 @@ const styles = StyleSheet.create({
     width: 24,
     height: 24,
     borderRadius: 8,
-    backgroundColor: 'rgba(226, 232, 240, 0.16)',
+    backgroundColor: 'rgba(3, 19, 48, 0.55)',
     borderWidth: 1,
-    borderColor: 'rgba(226, 232, 240, 0.3)',
+    borderColor: 'rgba(253, 230, 138, 0.45)',
     alignItems: 'center',
     justifyContent: 'center',
   },
-  brandName: { color: '#F1F5F9', fontFamily: font.bold, fontSize: 12, letterSpacing: 1.2 },
-  nfcWrap: { opacity: 0.9 },
-  cardMid: { gap: spacing.sm, marginVertical: spacing.xs },
-  chipRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  emvChip: {
-    width: 38,
-    height: 28,
-    borderRadius: 6,
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.55)',
-    justifyContent: 'center',
-    alignItems: 'center',
-    overflow: 'hidden',
+  brandName: {
+    color: '#FFFFFF',
+    fontFamily: font.bold,
+    fontSize: 12,
+    letterSpacing: 1.2,
+    textShadowColor: 'rgba(0,0,0,0.55)',
+    textShadowOffset: { width: 0, height: 1 },
+    textShadowRadius: 3,
   },
-  chipLineH: { position: 'absolute', width: '100%', height: 1, backgroundColor: 'rgba(51, 65, 85, 0.45)' },
-  chipLineV: { position: 'absolute', width: 1, height: '100%', backgroundColor: 'rgba(51, 65, 85, 0.45)' },
-  cardNum: { color: 'rgba(241,245,249,0.85)', fontFamily: font.semibold, fontSize: 13, letterSpacing: 1.5 },
-  amountBlock: { gap: 2 },
-  amountLabel: { color: '#CBD5E1', fontSize: 11, fontFamily: font.semibold },
-  amountValue: { color: colors.white, fontSize: 27, fontFamily: font.bold, letterSpacing: -0.5 },
-  limitNote: { color: 'rgba(226,232,240,0.85)', fontSize: 11 },
+  nfcWrap: { opacity: 0.95 },
+  cardMid: { alignItems: 'flex-end', justifyContent: 'center' },
+  amountBlock: {
+    alignItems: 'flex-end',
+    gap: 1,
+    backgroundColor: 'rgba(3, 19, 48, 0.42)',
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.18)',
+  },
+  amountLabel: { color: '#E0F2FE', fontSize: 10, fontFamily: font.semibold },
+  amountValue: {
+    color: colors.white,
+    fontSize: 22,
+    fontFamily: font.bold,
+    letterSpacing: -0.4,
+    textShadowColor: 'rgba(0,0,0,0.45)',
+    textShadowOffset: { width: 0, height: 1 },
+    textShadowRadius: 4,
+  },
+  limitNote: { color: 'rgba(241,245,249,0.92)', fontSize: 10, fontFamily: font.semibold },
   cardBottom: { flexDirection: 'row', alignItems: 'flex-end' },
-  metaLabel: { color: 'rgba(203,213,225,0.75)', fontSize: 9, fontFamily: font.semibold, letterSpacing: 0.8 },
-  ownerText: { color: colors.white, fontFamily: font.bold, fontSize: 13 },
+  metaLabel: {
+    color: 'rgba(224,242,254,0.85)',
+    fontSize: 9,
+    fontFamily: font.semibold,
+    letterSpacing: 0.8,
+  },
+  ownerText: {
+    color: colors.white,
+    fontFamily: font.bold,
+    fontSize: 13,
+    textShadowColor: 'rgba(0,0,0,0.6)',
+    textShadowOffset: { width: 0, height: 1 },
+    textShadowRadius: 3,
+  },
   circles: { flexDirection: 'row', alignItems: 'center' },
   circleMark: { width: 22, height: 22, borderRadius: 11 },
   bankBox: {

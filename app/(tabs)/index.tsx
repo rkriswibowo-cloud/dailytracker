@@ -9,7 +9,7 @@ import Eye from 'lucide-react-native/icons/eye';
 import Landmark from 'lucide-react-native/icons/landmark';
 import Wallet from 'lucide-react-native/icons/wallet';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Image, Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BatikCardModal } from '../../src/components/finance/BatikCardModal';
@@ -159,6 +159,26 @@ export default function Home() {
           end={{ x: 0.8, y: 1 }}
           style={[styles.hero, { paddingTop: top + 12 }]}
         >
+          <Image
+            source={require('../../assets/hero-clouds-bg.jpg')}
+            resizeMode="cover"
+            accessible={false}
+            style={[
+              StyleSheet.absoluteFill,
+              { opacity: isOverDailyLimit ? 0.18 : 0.45 },
+            ]}
+          />
+          <LinearGradient
+            pointerEvents="none"
+            colors={
+              isOverDailyLimit
+                ? ['rgba(127,29,29,0.55)', 'rgba(127,29,29,0.2)', 'rgba(127,29,29,0.45)']
+                : ['rgba(7,26,75,0.42)', 'rgba(16,73,178,0.12)', 'rgba(7,26,75,0.34)']
+            }
+            start={{ x: 0, y: 0 }}
+            end={{ x: 0, y: 1 }}
+            style={StyleSheet.absoluteFill}
+          />
           <View style={styles.topBar}>
             <Pressable
               accessibilityRole="button"
