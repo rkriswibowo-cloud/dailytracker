@@ -13,7 +13,6 @@ import { Image, Modal, Pressable, ScrollView, StyleSheet, View } from 'react-nat
 import Animated, { useAnimatedStyle, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BatikCardModal } from '../../src/components/finance/BatikCardModal';
-import { getSavingsBatikGradient, SavingsBatikMotif } from '../../src/components/finance/SavingsBatikCard';
 import { Button, Copy } from '../../src/components/ui/ui';
 import { useSession } from '../../src/features/auth/session';
 import { buildPeriodReport, periodBudgetStatus, type PeriodKind } from '../../src/features/budgets/budget-calc';
@@ -149,31 +148,36 @@ export default function Home() {
         showsVerticalScrollIndicator={false}
         contentContainerStyle={styles.scrollContent}
       >
-        <LinearGradient
-          colors={
-            isOverDailyLimit
-              ? ['#7F1D1D', '#B91C1C', '#DC2626']
-              : ['#071A4B', '#1049B2', '#1E6BE0']
-          }
-          start={{ x: 0.2, y: 0 }}
-          end={{ x: 0.8, y: 1 }}
-          style={[styles.hero, { paddingTop: top + 12 }]}
+        <View
+          style={[
+            styles.hero,
+            {
+              paddingTop: top + 12,
+              backgroundColor: isOverDailyLimit ? '#7F1D1D' : '#0B4DA2',
+            },
+          ]}
         >
           <Image
             source={require('../../assets/hero-clouds-bg.jpg')}
             resizeMode="cover"
             accessible={false}
-            style={[
-              StyleSheet.absoluteFill,
-              { opacity: isOverDailyLimit ? 0.18 : 0.45 },
-            ]}
+            style={{
+              position: 'absolute',
+              top: 0,
+              left: 0,
+              right: 0,
+              bottom: 0,
+              width: '100%',
+              height: '100%',
+              opacity: isOverDailyLimit ? 0.22 : 0.96,
+            }}
           />
           <LinearGradient
             pointerEvents="none"
             colors={
               isOverDailyLimit
-                ? ['rgba(127,29,29,0.55)', 'rgba(127,29,29,0.2)', 'rgba(127,29,29,0.45)']
-                : ['rgba(7,26,75,0.42)', 'rgba(16,73,178,0.12)', 'rgba(7,26,75,0.34)']
+                ? ['rgba(127,29,29,0.72)', 'rgba(185,28,28,0.45)', 'rgba(127,29,29,0.68)']
+                : ['rgba(7,26,75,0.45)', 'rgba(10,59,140,0.08)', 'rgba(7,26,75,0.22)']
             }
             start={{ x: 0, y: 0 }}
             end={{ x: 0, y: 1 }}
@@ -263,7 +267,7 @@ export default function Home() {
             <View style={[styles.stackLayer, styles.stackMid]} />
             <Animated.View style={cardRollStyle}>
               <LinearGradient
-                colors={['rgba(255,255,255,0.22)', 'rgba(255,255,255,0.08)']}
+                colors={['rgba(7,26,75,0.52)', 'rgba(10,59,140,0.40)']}
                 start={{ x: 0, y: 0 }}
                 end={{ x: 1, y: 1 }}
                 style={styles.stackFront}
@@ -304,7 +308,7 @@ export default function Home() {
               </LinearGradient>
             </Animated.View>
           </Pressable>
-        </LinearGradient>
+        </View>
 
         <View style={styles.actionRow}>
           <Pressable
@@ -342,17 +346,32 @@ export default function Home() {
             onPress={() => router.push('/savings')}
             style={({ pressed }) => [styles.savingsCardOuter, pressed && { opacity: 0.94, transform: [{ scale: 0.99 }] }]}
           >
-            <LinearGradient
-              colors={getSavingsBatikGradient(dark)}
-              start={{ x: 0, y: 0 }}
-              end={{ x: 1, y: 1 }}
-              style={styles.savingsCard}
-            >
-              <SavingsBatikMotif id="homeSavingsKawung" />
+            <View style={styles.savingsCard}>
+              <Image
+                source={require('../../assets/tabungan-card-bg.jpg')}
+                resizeMode="cover"
+                accessible={false}
+                style={{
+                  position: 'absolute',
+                  top: 0,
+                  left: 0,
+                  right: 0,
+                  bottom: 0,
+                  width: '100%',
+                  height: '100%',
+                }}
+              />
+              <LinearGradient
+                pointerEvents="none"
+                colors={['rgba(3, 19, 48, 0.34)', 'rgba(3, 19, 48, 0.14)', 'rgba(3, 19, 48, 0.56)']}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 0, y: 1 }}
+                style={StyleSheet.absoluteFill}
+              />
               <View style={styles.savingsTopRow}>
                 <View style={styles.savingsBrandRow}>
                   <View style={styles.savingsIconWrap}>
-                    <Landmark size={18} color="#E2E8F0" />
+                    <Landmark size={18} color="#FDE68A" />
                   </View>
                   <Copy style={styles.savingsLabel}>TABUNGAN ABADI</Copy>
                 </View>
@@ -370,10 +389,10 @@ export default function Home() {
                   </Copy>
                 </View>
                 <View style={styles.savingsArrowWrap}>
-                  <ChevronRight size={17} color="#E2E8F0" strokeWidth={2.4} />
+                  <ChevronRight size={17} color="#FDE68A" strokeWidth={2.4} />
                 </View>
               </View>
-            </LinearGradient>
+            </View>
           </Pressable>
         </View>
 
@@ -807,10 +826,11 @@ const styles = StyleSheet.create({
     width: '100%',
     borderRadius: 22,
     overflow: 'hidden',
+    backgroundColor: '#0A3B7A',
     borderWidth: 1,
-    borderColor: 'rgba(226, 232, 240, 0.28)',
+    borderColor: 'rgba(253, 230, 138, 0.35)',
     paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.md + 2,
+    paddingVertical: spacing.md + 4,
     gap: 10,
   },
   savingsTopRow: {
@@ -828,9 +848,9 @@ const styles = StyleSheet.create({
     width: 34,
     height: 34,
     borderRadius: 11,
-    backgroundColor: 'rgba(226, 232, 240, 0.14)',
+    backgroundColor: 'rgba(3, 19, 48, 0.50)',
     borderWidth: 1,
-    borderColor: 'rgba(226, 232, 240, 0.28)',
+    borderColor: 'rgba(253, 230, 138, 0.42)',
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -838,15 +858,18 @@ const styles = StyleSheet.create({
     fontFamily: font.bold,
     fontSize: 11,
     letterSpacing: 1.2,
-    color: '#E2E8F0',
+    color: '#FDE68A',
+    textShadowColor: 'rgba(0,0,0,0.55)',
+    textShadowOffset: { width: 0, height: 1 },
+    textShadowRadius: 3,
   },
   savingsBankBadge: {
     paddingHorizontal: 10,
     paddingVertical: 4,
     borderRadius: 12,
-    backgroundColor: 'rgba(255, 255, 255, 0.14)',
+    backgroundColor: 'rgba(3, 19, 48, 0.46)',
     borderWidth: 1,
-    borderColor: 'rgba(226, 232, 240, 0.22)',
+    borderColor: 'rgba(255, 255, 255, 0.28)',
   },
   savingsBankBadgeText: {
     fontFamily: font.semibold,
@@ -855,9 +878,12 @@ const styles = StyleSheet.create({
   },
   savingsAmount: {
     fontFamily: font.bold,
-    fontSize: 26,
+    fontSize: 27,
     color: colors.white,
     letterSpacing: -0.3,
+    textShadowColor: 'rgba(0,0,0,0.55)',
+    textShadowOffset: { width: 0, height: 1 },
+    textShadowRadius: 5,
   },
   savingsBottomRow: {
     flexDirection: 'row',
@@ -868,9 +894,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     paddingVertical: 4,
     borderRadius: 12,
-    backgroundColor: 'rgba(226, 232, 240, 0.16)',
+    backgroundColor: 'rgba(3, 19, 48, 0.48)',
     borderWidth: 1,
-    borderColor: 'rgba(226, 232, 240, 0.26)',
+    borderColor: 'rgba(224, 242, 254, 0.30)',
   },
   savingsMonthText: {
     fontSize: 12,
@@ -881,9 +907,9 @@ const styles = StyleSheet.create({
     width: 30,
     height: 30,
     borderRadius: 15,
-    backgroundColor: 'rgba(226, 232, 240, 0.14)',
+    backgroundColor: 'rgba(3, 19, 48, 0.50)',
     borderWidth: 1,
-    borderColor: 'rgba(226, 232, 240, 0.28)',
+    borderColor: 'rgba(253, 230, 138, 0.42)',
     alignItems: 'center',
     justifyContent: 'center',
   },

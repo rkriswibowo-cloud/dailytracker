@@ -9,11 +9,10 @@ import Plus from 'lucide-react-native/icons/plus';
 import Trash2 from 'lucide-react-native/icons/trash-2';
 import X from 'lucide-react-native/icons/x';
 import { useMemo, useState } from 'react';
-import { Pressable, ScrollView, StatusBar, StyleSheet, TextInput, View } from 'react-native';
+import { Image, Pressable, ScrollView, StatusBar, StyleSheet, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppAlert } from '../src/components/ui/AppAlert';
 import { notify } from '../src/components/ui/AppToast';
-import { getSavingsBatikGradient, SavingsBatikMotif } from '../src/components/finance/SavingsBatikCard';
 import { Button, Copy } from '../src/components/ui/ui';
 import type { SavingsBankRecord, SavingsEntryRecord } from '../src/db/repositories';
 import { shiftYearMonth } from '../src/features/budgets/calendar-utils';
@@ -217,15 +216,30 @@ export default function SavingsScreen() {
         contentContainerStyle={[styles.scroll, { paddingBottom: insets.bottom + spacing.xxl }]}
         keyboardShouldPersistTaps="handled"
       >
-        <LinearGradient
-          colors={getSavingsBatikGradient(dark)}
-          start={{ x: 0, y: 0 }}
-          end={{ x: 1, y: 1 }}
-          style={styles.hero}
-        >
-          <SavingsBatikMotif id="savingsHeroKawung" />
+        <View style={styles.hero}>
+          <Image
+            source={require('../assets/tabungan-card-bg.jpg')}
+            resizeMode="cover"
+            accessible={false}
+            style={{
+              position: 'absolute',
+              top: 0,
+              left: 0,
+              right: 0,
+              bottom: 0,
+              width: '100%',
+              height: '100%',
+            }}
+          />
+          <LinearGradient
+            pointerEvents="none"
+            colors={['rgba(3, 19, 48, 0.36)', 'rgba(3, 19, 48, 0.16)', 'rgba(3, 19, 48, 0.62)']}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 0, y: 1 }}
+            style={StyleSheet.absoluteFill}
+          />
           <View style={styles.heroTop}>
-            <Landmark size={18} color="#E2E8F0" />
+            <Landmark size={18} color="#FDE68A" />
             <Copy style={styles.heroLabel}>Total Tabungan Terkumpul</Copy>
           </View>
           <Copy style={styles.heroAmount}>{formatIDR(totalSavings)}</Copy>
@@ -234,7 +248,7 @@ export default function SavingsScreen() {
             <Copy style={styles.heroSubLabel}>{formatMonthLabel(selectedMonth)}</Copy>
             <Copy style={styles.heroSubVal}>+{formatIDR(monthTotal)}</Copy>
           </View>
-        </LinearGradient>
+        </View>
 
         {/* Bank Penyimpanan */}
         <View style={[styles.card, { backgroundColor: cardBg, borderColor: cardBorder }]}>
@@ -556,14 +570,23 @@ const styles = StyleSheet.create({
   hero: {
     borderRadius: 22,
     overflow: 'hidden',
+    backgroundColor: '#0A3B7A',
     borderWidth: 1,
-    borderColor: 'rgba(226, 232, 240, 0.28)',
+    borderColor: 'rgba(253, 230, 138, 0.35)',
     padding: spacing.lg,
     gap: spacing.xs,
   },
   heroTop: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  heroLabel: { color: '#E2E8F0', fontFamily: font.semibold, fontSize: 13 },
-  heroAmount: { color: colors.white, fontFamily: font.bold, fontSize: 30, marginTop: 2 },
+  heroLabel: { color: '#FDE68A', fontFamily: font.semibold, fontSize: 13 },
+  heroAmount: {
+    color: colors.white,
+    fontFamily: font.bold,
+    fontSize: 30,
+    marginTop: 2,
+    textShadowColor: 'rgba(0,0,0,0.55)',
+    textShadowOffset: { width: 0, height: 1 },
+    textShadowRadius: 5,
+  },
   heroDivider: { height: 1, backgroundColor: 'rgba(226,232,240,0.2)', marginVertical: spacing.xs },
   heroRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   heroSubLabel: { color: '#CBD5E1', fontSize: 13, fontFamily: font.regular },
