@@ -303,45 +303,47 @@ export default function Home() {
           </Pressable>
         </View>
 
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Buka Tabungan Abadi"
-          onPress={() => router.push('/savings')}
-          style={({ pressed }) => [styles.savingsCardOuter, pressed && { opacity: 0.94, transform: [{ scale: 0.99 }] }]}
-        >
-          <LinearGradient
-            colors={[...SAVINGS_BATIK_GRADIENT]}
-            start={{ x: 0, y: 0 }}
-            end={{ x: 1, y: 1 }}
-            style={styles.savingsCard}
+        <View style={styles.section}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Buka Tabungan Abadi"
+            onPress={() => router.push('/savings')}
+            style={({ pressed }) => [styles.savingsCardOuter, pressed && { opacity: 0.94, transform: [{ scale: 0.99 }] }]}
           >
-            <SavingsBatikMotif id="homeSavingsKawung" />
-            <View style={styles.savingsTopRow}>
-              <View style={styles.savingsBrandRow}>
-                <View style={styles.savingsIconWrap}>
-                  <Landmark size={18} color="#FDE68A" />
+            <LinearGradient
+              colors={[...SAVINGS_BATIK_GRADIENT]}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 1 }}
+              style={styles.savingsCard}
+            >
+              <SavingsBatikMotif id="homeSavingsKawung" />
+              <View style={styles.savingsTopRow}>
+                <View style={styles.savingsBrandRow}>
+                  <View style={styles.savingsIconWrap}>
+                    <Landmark size={18} color="#FDE68A" />
+                  </View>
+                  <Copy style={styles.savingsLabel}>TABUNGAN ABADI</Copy>
                 </View>
-                <Copy style={styles.savingsLabel}>TABUNGAN ABADI</Copy>
+                <View style={styles.savingsBankBadge}>
+                  <Copy style={styles.savingsBankBadgeText}>{savingsBanks.length} Bank</Copy>
+                </View>
               </View>
-              <View style={styles.savingsBankBadge}>
-                <Copy style={styles.savingsBankBadgeText}>{savingsBanks.length} Bank</Copy>
-              </View>
-            </View>
 
-            <Copy style={styles.savingsAmount}>{formatIDR(savingsTotal)}</Copy>
+              <Copy style={styles.savingsAmount}>{formatIDR(savingsTotal)}</Copy>
 
-            <View style={styles.savingsBottomRow}>
-              <View style={styles.savingsMonthPill}>
-                <Copy style={styles.savingsMonthText}>
-                  Bulan ini +{formatIDR(savingsThisMonth)}
-                </Copy>
+              <View style={styles.savingsBottomRow}>
+                <View style={styles.savingsMonthPill}>
+                  <Copy style={styles.savingsMonthText}>
+                    Bulan ini +{formatIDR(savingsThisMonth)}
+                  </Copy>
+                </View>
+                <View style={styles.savingsArrowWrap}>
+                  <ChevronRight size={17} color="#FDE68A" strokeWidth={2.4} />
+                </View>
               </View>
-              <View style={styles.savingsArrowWrap}>
-                <ChevronRight size={17} color="#FDE68A" strokeWidth={2.4} />
-              </View>
-            </View>
-          </LinearGradient>
-        </Pressable>
+            </LinearGradient>
+          </Pressable>
+        </View>
 
         <View style={styles.twoColRow}>
           <View style={[styles.colCard, dark && styles.surfaceDark]}>
@@ -772,7 +774,7 @@ const styles = StyleSheet.create({
   notifyItem: { gap: 4 },
   notifyLabel: { fontFamily: font.bold, fontSize: 14, color: colors.ink },
   savingsCardOuter: {
-    marginHorizontal: spacing.xl,
+    width: '100%',
     borderRadius: 22,
     elevation: 6,
     shadowColor: '#052E2B',
@@ -781,6 +783,7 @@ const styles = StyleSheet.create({
     shadowRadius: 12,
   },
   savingsCard: {
+    width: '100%',
     borderRadius: 22,
     overflow: 'hidden',
     borderWidth: 1,
