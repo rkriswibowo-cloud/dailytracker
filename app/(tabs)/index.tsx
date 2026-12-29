@@ -701,7 +701,7 @@ const styles = StyleSheet.create({
   twoColRow: {
     flexDirection: 'row',
     alignItems: 'stretch',
-    paddingHorizontal: spacing.lg,
+    paddingHorizontal: spacing.xl,
     gap: spacing.sm,
   },
   colCard: {
