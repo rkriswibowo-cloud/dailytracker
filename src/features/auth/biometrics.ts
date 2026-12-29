@@ -27,6 +27,10 @@ export function useBiometrics() {
 let lastBiometricSuccessAt = 0;
 const RECENT_AUTH_WINDOW_MS = 15_000;
 
+export function markRecentAuth(): void {
+  lastBiometricSuccessAt = Date.now();
+}
+
 export async function authenticateBiometric(promptMessage: string) {
   const result = await LocalAuth.authenticateAsync({
     promptMessage,
@@ -34,13 +38,13 @@ export async function authenticateBiometric(promptMessage: string) {
     fallbackLabel: '',
     cancelLabel: 'Batal',
   });
-  if (result.success) lastBiometricSuccessAt = Date.now();
+  if (result.success) markRecentAuth();
   return result.success;
 }
 
 /**
- * Dipakai AppLockGate agar verifikasi sidik jari yang baru saja berhasil
- * (mis. dari tombol login sidik jari) tidak memicu prompt kedua saat tab dibuka.
+ * Dipakai AppLockGate agar verifikasi yang baru saja berhasil
+ * (login biometrik maupun email & kata sandi) tidak memicu layar terkunci lagi saat tab dibuka.
  */
 export function consumeRecentBiometricAuth(): boolean {
   const recent = Date.now() - lastBiometricSuccessAt < RECENT_AUTH_WINDOW_MS;

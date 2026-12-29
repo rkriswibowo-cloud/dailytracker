@@ -109,12 +109,10 @@ function SessionLock({ children }: { children: ReactNode }) {
   }
 
   const subtitle = canPrompt
-    ? 'Gunakan biometrik untuk membuka aplikasi.'
+    ? 'Gunakan biometrik atau masuk dengan email dan kata sandi.'
     : status === 'checking'
       ? 'Memeriksa sensor biometrik...'
-      : status === 'unenrolled'
-        ? 'Biometrik belum terdaftar di HP ini. Daftarkan sidik jari atau wajah, lalu coba lagi.'
-        : 'Biometrik tidak tersedia. Masuk dengan email dan kata sandi untuk melanjutkan.';
+      : 'Masuk dengan email dan kata sandi untuk melanjutkan.';
 
   return (
     <View style={styles.root}>
@@ -145,9 +143,6 @@ function SessionLock({ children }: { children: ReactNode }) {
           disabled={verifying}
           onPress={() => void handleEmailLogin()}
         />
-        <Copy style={styles.hint}>
-          Tidak ada PIN cadangan. Jika biometrik gagal, masuk ulang dengan email dan kata sandi.
-        </Copy>
       </View>
     </View>
   );

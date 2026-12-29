@@ -25,27 +25,19 @@ export default function Login() {
 
   async function handleFingerprintLogin() {
     if (bioBusy) return;
-    if (!biometricEnabled) {
-      notify('info', 'Login sidik jari belum aktif', 'Masuk dulu, lalu aktifkan Biometrik di Pengaturan → Keamanan & Pengingat.');
-      return;
-    }
-    if (biometricStatus !== 'ready') {
-      notify('info', 'Sidik jari belum terdaftar', 'Daftarkan sidik jari di pengaturan perangkat, lalu coba lagi.');
+    if (!biometricEnabled || biometricStatus !== 'ready') {
+      setShowForm(true);
       return;
     }
     setBioBusy(true);
     try {
-      const allowed = await authenticateBiometric('Masuk ke DailySpend dengan sidik jari');
-      if (!allowed) {
-        notify('info', 'Biometrik gagal atau dibatalkan', 'Gunakan tombol Masuk untuk login dengan email dan kata sandi.');
-        return;
-      }
       const saved = await getQuickLogin();
       if (!saved) {
-        notify('info', 'Login sidik jari belum aktif', 'Masuk sekali dengan email dan kata sandi untuk mengaktifkannya.');
         setShowForm(true);
         return;
       }
+      const allowed = await authenticateBiometric('Masuk ke DailySpend dengan sidik jari');
+      if (!allowed) return;
       await login(saved.email, saved.password);
     } catch (failure) {
       notify('error', 'Gagal masuk dengan sidik jari', authMessage(failure));

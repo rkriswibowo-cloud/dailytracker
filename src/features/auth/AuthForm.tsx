@@ -12,6 +12,7 @@ import { usePreferences } from '../../stores/preferences';
 import { colors, font, spacing } from '../../theme/tokens';
 import { authMessage, login, register, resetPassword } from './actions';
 import { AuthFrame } from './AuthFrame';
+import { markRecentAuth } from './biometrics';
 import { saveQuickLogin } from './quick-login';
 
 type Mode = 'login' | 'register' | 'reset';
@@ -64,6 +65,7 @@ export function AuthForm({ mode, onBack }: { mode: Mode; onBack?: () => void }) 
       if (mode === 'register') await register(address, password);
       if (mode === 'login') {
         await login(address, password);
+        markRecentAuth();
         await saveQuickLogin(address, password);
       }
       if (mode === 'reset') {
