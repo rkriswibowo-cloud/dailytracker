@@ -74,6 +74,7 @@ export function BatikCardModal({
               style={StyleSheet.absoluteFill}
             />
 
+            <View style={styles.cardInner}>
             <View style={styles.cardTop}>
               <View style={styles.brandRow}>
                 <View style={styles.brandIcon}>
@@ -111,6 +112,7 @@ export function BatikCardModal({
                 <View style={[styles.circleMark, { backgroundColor: 'rgba(253,230,138,0.5)' }]} />
                 <View style={[styles.circleMark, { backgroundColor: 'rgba(255,255,255,0.88)', marginLeft: -10 }]} />
               </View>
+            </View>
             </View>
           </View>
 
@@ -172,10 +174,8 @@ const styles = StyleSheet.create({
   sheetTitle: { fontFamily: font.bold, fontSize: 18 },
   card: {
     borderRadius: 20,
-    padding: spacing.lg,
     aspectRatio: 1.58,
     width: '100%',
-    justifyContent: 'space-between',
     overflow: 'hidden',
     borderWidth: 1,
     borderColor: 'rgba(253, 230, 138, 0.35)',
@@ -185,6 +185,11 @@ const styles = StyleSheet.create({
     shadowOffset: { width: 0, height: 6 },
     shadowOpacity: 0.3,
     shadowRadius: 12,
+  },
+  cardInner: {
+    flex: 1,
+    padding: spacing.lg,
+    justifyContent: 'space-between',
   },
   cardTop: {
     flexDirection: 'row',

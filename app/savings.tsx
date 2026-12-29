@@ -218,18 +218,10 @@ export default function SavingsScreen() {
       >
         <View style={styles.hero}>
           <Image
-            source={require('../assets/tabungan-card-bg.jpg')}
+            source={require('../assets/tabungan-banner-bg.jpg')}
             resizeMode="cover"
             accessible={false}
-            style={{
-              position: 'absolute',
-              top: 0,
-              left: 0,
-              right: 0,
-              bottom: 0,
-              width: '100%',
-              height: '100%',
-            }}
+            style={StyleSheet.absoluteFill}
           />
           <LinearGradient
             pointerEvents="none"
@@ -238,15 +230,17 @@ export default function SavingsScreen() {
             end={{ x: 0, y: 1 }}
             style={StyleSheet.absoluteFill}
           />
-          <View style={styles.heroTop}>
-            <Landmark size={18} color="#FDE68A" />
-            <Copy style={styles.heroLabel}>Total Tabungan Terkumpul</Copy>
-          </View>
-          <Copy style={styles.heroAmount}>{formatIDR(totalSavings)}</Copy>
-          <View style={styles.heroDivider} />
-          <View style={styles.heroRow}>
-            <Copy style={styles.heroSubLabel}>{formatMonthLabel(selectedMonth)}</Copy>
-            <Copy style={styles.heroSubVal}>+{formatIDR(monthTotal)}</Copy>
+          <View style={styles.heroInner}>
+            <View style={styles.heroTop}>
+              <Landmark size={18} color="#FDE68A" />
+              <Copy style={styles.heroLabel}>Total Tabungan Terkumpul</Copy>
+            </View>
+            <Copy style={styles.heroAmount}>{formatIDR(totalSavings)}</Copy>
+            <View style={styles.heroDivider} />
+            <View style={styles.heroRow}>
+              <Copy style={styles.heroSubLabel}>{formatMonthLabel(selectedMonth)}</Copy>
+              <Copy style={styles.heroSubVal}>+{formatIDR(monthTotal)}</Copy>
+            </View>
           </View>
         </View>
 
@@ -573,6 +567,8 @@ const styles = StyleSheet.create({
     backgroundColor: '#0A3B7A',
     borderWidth: 1,
     borderColor: 'rgba(253, 230, 138, 0.35)',
+  },
+  heroInner: {
     padding: spacing.lg,
     gap: spacing.xs,
   },
