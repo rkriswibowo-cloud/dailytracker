@@ -772,6 +772,7 @@ const styles = StyleSheet.create({
   notifyItem: { gap: 4 },
   notifyLabel: { fontFamily: font.bold, fontSize: 14, color: colors.ink },
   savingsCardOuter: {
+    marginHorizontal: spacing.xl,
     borderRadius: 22,
     elevation: 6,
     shadowColor: '#052E2B',
