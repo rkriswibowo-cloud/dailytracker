@@ -13,7 +13,7 @@ import { Pressable, ScrollView, StatusBar, StyleSheet, TextInput, View } from 'r
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppAlert } from '../src/components/ui/AppAlert';
 import { notify } from '../src/components/ui/AppToast';
-import { SAVINGS_BATIK_GRADIENT, SavingsBatikMotif } from '../src/components/finance/SavingsBatikCard';
+import { getSavingsBatikGradient, SavingsBatikMotif } from '../src/components/finance/SavingsBatikCard';
 import { Button, Copy } from '../src/components/ui/ui';
 import type { SavingsBankRecord, SavingsEntryRecord } from '../src/db/repositories';
 import { shiftYearMonth } from '../src/features/budgets/calendar-utils';
@@ -218,14 +218,14 @@ export default function SavingsScreen() {
         keyboardShouldPersistTaps="handled"
       >
         <LinearGradient
-          colors={[...SAVINGS_BATIK_GRADIENT]}
+          colors={getSavingsBatikGradient(dark)}
           start={{ x: 0, y: 0 }}
           end={{ x: 1, y: 1 }}
           style={styles.hero}
         >
           <SavingsBatikMotif id="savingsHeroKawung" />
           <View style={styles.heroTop}>
-            <Landmark size={18} color="#FDE68A" />
+            <Landmark size={18} color="#E2E8F0" />
             <Copy style={styles.heroLabel}>Total Tabungan Terkumpul</Copy>
           </View>
           <Copy style={styles.heroAmount}>{formatIDR(totalSavings)}</Copy>
@@ -557,16 +557,16 @@ const styles = StyleSheet.create({
     borderRadius: 22,
     overflow: 'hidden',
     borderWidth: 1,
-    borderColor: 'rgba(253, 224, 145, 0.28)',
+    borderColor: 'rgba(226, 232, 240, 0.28)',
     padding: spacing.lg,
     gap: spacing.xs,
   },
   heroTop: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  heroLabel: { color: '#D1FAE5', fontFamily: font.semibold, fontSize: 13 },
+  heroLabel: { color: '#E2E8F0', fontFamily: font.semibold, fontSize: 13 },
   heroAmount: { color: colors.white, fontFamily: font.bold, fontSize: 30, marginTop: 2 },
-  heroDivider: { height: 1, backgroundColor: 'rgba(255,255,255,0.18)', marginVertical: spacing.xs },
+  heroDivider: { height: 1, backgroundColor: 'rgba(226,232,240,0.2)', marginVertical: spacing.xs },
   heroRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  heroSubLabel: { color: '#D1FAE5', fontSize: 13, fontFamily: font.regular },
+  heroSubLabel: { color: '#CBD5E1', fontSize: 13, fontFamily: font.regular },
   heroSubVal: { color: colors.white, fontSize: 14, fontFamily: font.bold },
   card: {
     borderRadius: radius.lg,

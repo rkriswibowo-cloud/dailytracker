@@ -13,7 +13,7 @@ import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BatikCardModal } from '../../src/components/finance/BatikCardModal';
-import { SAVINGS_BATIK_GRADIENT, SavingsBatikMotif } from '../../src/components/finance/SavingsBatikCard';
+import { getSavingsBatikGradient, SavingsBatikMotif } from '../../src/components/finance/SavingsBatikCard';
 import { Button, Copy } from '../../src/components/ui/ui';
 import { useSession } from '../../src/features/auth/session';
 import { buildPeriodReport, periodBudgetStatus, type PeriodKind } from '../../src/features/budgets/budget-calc';
@@ -60,6 +60,18 @@ export default function Home() {
     () => savingsEntries.filter((e) => e.month_key === currentMonth).reduce((sum, e) => sum + e.amount, 0),
     [savingsEntries, currentMonth],
   );
+  const savingsBankBreakdown = useMemo(() => {
+    const totalsByBank = new Map<string, number>();
+    for (const entry of savingsEntries) {
+      totalsByBank.set(entry.bank_id, (totalsByBank.get(entry.bank_id) ?? 0) + entry.amount);
+    }
+    return savingsBanks.map((bank) => ({
+      id: bank.id,
+      name: bank.name,
+      color: bank.color,
+      amount: totalsByBank.get(bank.id) ?? 0,
+    }));
+  }, [savingsBanks, savingsEntries]);
 
   const categoryMap = useMemo(
     () => new Map(categories.map((cat) => [cat.id, cat])),
@@ -311,7 +323,7 @@ export default function Home() {
             style={({ pressed }) => [styles.savingsCardOuter, pressed && { opacity: 0.94, transform: [{ scale: 0.99 }] }]}
           >
             <LinearGradient
-              colors={[...SAVINGS_BATIK_GRADIENT]}
+              colors={getSavingsBatikGradient(dark)}
               start={{ x: 0, y: 0 }}
               end={{ x: 1, y: 1 }}
               style={styles.savingsCard}
@@ -320,7 +332,7 @@ export default function Home() {
               <View style={styles.savingsTopRow}>
                 <View style={styles.savingsBrandRow}>
                   <View style={styles.savingsIconWrap}>
-                    <Landmark size={18} color="#FDE68A" />
+                    <Landmark size={18} color="#E2E8F0" />
                   </View>
                   <Copy style={styles.savingsLabel}>TABUNGAN ABADI</Copy>
                 </View>
@@ -338,7 +350,7 @@ export default function Home() {
                   </Copy>
                 </View>
                 <View style={styles.savingsArrowWrap}>
-                  <ChevronRight size={17} color="#FDE68A" strokeWidth={2.4} />
+                  <ChevronRight size={17} color="#E2E8F0" strokeWidth={2.4} />
                 </View>
               </View>
             </LinearGradient>
@@ -505,23 +517,12 @@ export default function Home() {
       <BatikCardModal
         visible={cardModalOpen}
         onClose={() => setCardModalOpen(false)}
+        onManageSavings={() => router.push('/savings')}
         ownerName={user?.displayName?.trim() || user?.email?.split('@')[0] || 'Pengguna DailySpend'}
-        periodLabel={period === 'daily' ? 'Harian' : period === 'weekly' ? 'Mingguan' : 'Bulanan'}
-        activeMonth={today.slice(0, 7)}
-        headlineLabel={
-          budgetStatus.limit !== null
-            ? 'Sisa Batas Periode'
-            : period === 'daily'
-              ? 'Pengeluaran Hari Ini'
-              : period === 'weekly'
-                ? 'Pengeluaran Minggu Ini'
-                : 'Pengeluaran Bulan Ini'
-        }
-        headlineAmount={budgetStatus.limit !== null ? (budgetStatus.remaining ?? 0) : budgetStatus.spent}
-        limitAmount={budgetStatus.limit}
-        todayTotal={totals.today}
-        weekTotal={totals.week}
-        monthTotal={totals.month}
+        activeMonth={currentMonth}
+        savingsTotal={savingsTotal}
+        savingsThisMonth={savingsThisMonth}
+        bankBreakdown={savingsBankBreakdown}
         dark={dark}
       />
     </View>
@@ -777,7 +778,7 @@ const styles = StyleSheet.create({
     width: '100%',
     borderRadius: 22,
     elevation: 6,
-    shadowColor: '#052E2B',
+    shadowColor: '#0F172A',
     shadowOffset: { width: 0, height: 6 },
     shadowOpacity: 0.2,
     shadowRadius: 12,
@@ -787,7 +788,7 @@ const styles = StyleSheet.create({
     borderRadius: 22,
     overflow: 'hidden',
     borderWidth: 1,
-    borderColor: 'rgba(253, 224, 145, 0.28)',
+    borderColor: 'rgba(226, 232, 240, 0.28)',
     paddingHorizontal: spacing.lg,
     paddingVertical: spacing.md + 2,
     gap: 10,
@@ -807,9 +808,9 @@ const styles = StyleSheet.create({
     width: 34,
     height: 34,
     borderRadius: 11,
-    backgroundColor: 'rgba(253, 224, 145, 0.14)',
+    backgroundColor: 'rgba(226, 232, 240, 0.14)',
     borderWidth: 1,
-    borderColor: 'rgba(253, 224, 145, 0.28)',
+    borderColor: 'rgba(226, 232, 240, 0.28)',
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -817,7 +818,7 @@ const styles = StyleSheet.create({
     fontFamily: font.bold,
     fontSize: 11,
     letterSpacing: 1.2,
-    color: '#FDE68A',
+    color: '#E2E8F0',
   },
   savingsBankBadge: {
     paddingHorizontal: 10,
@@ -825,7 +826,7 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     backgroundColor: 'rgba(255, 255, 255, 0.14)',
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.18)',
+    borderColor: 'rgba(226, 232, 240, 0.22)',
   },
   savingsBankBadgeText: {
     fontFamily: font.semibold,
@@ -847,22 +848,22 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     paddingVertical: 4,
     borderRadius: 12,
-    backgroundColor: 'rgba(16, 185, 129, 0.22)',
+    backgroundColor: 'rgba(226, 232, 240, 0.16)',
     borderWidth: 1,
-    borderColor: 'rgba(167, 243, 208, 0.26)',
+    borderColor: 'rgba(226, 232, 240, 0.26)',
   },
   savingsMonthText: {
     fontSize: 12,
-    color: '#D1FAE5',
+    color: '#F1F5F9',
     fontFamily: font.semibold,
   },
   savingsArrowWrap: {
     width: 30,
     height: 30,
     borderRadius: 15,
-    backgroundColor: 'rgba(253, 224, 145, 0.14)',
+    backgroundColor: 'rgba(226, 232, 240, 0.14)',
     borderWidth: 1,
-    borderColor: 'rgba(253, 224, 145, 0.28)',
+    borderColor: 'rgba(226, 232, 240, 0.28)',
     alignItems: 'center',
     justifyContent: 'center',
   },

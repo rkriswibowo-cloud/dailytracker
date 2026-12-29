@@ -1,12 +1,17 @@
 import { StyleSheet, View } from 'react-native';
 import Svg, { Circle, Defs, Path, Pattern, Rect } from 'react-native-svg';
 
-export const SAVINGS_BATIK_GRADIENT = ['#052E2B', '#065F46', '#0F766E'] as const;
+export const SAVINGS_BATIK_GRADIENT_LIGHT = ['#334155', '#475569', '#64748B'] as const;
+export const SAVINGS_BATIK_GRADIENT_DARK = ['#1E293B', '#334155', '#475569'] as const;
+
+export function getSavingsBatikGradient(dark: boolean): [string, string, string] {
+  return dark ? [...SAVINGS_BATIK_GRADIENT_DARK] : [...SAVINGS_BATIK_GRADIENT_LIGHT];
+}
 
 export function SavingsBatikMotif({ id = 'savingsKawung' }: { id?: string }) {
-  const strokeColor = 'rgba(253, 224, 145, 0.16)';
-  const innerColor = 'rgba(167, 243, 208, 0.12)';
-  const dotColor = 'rgba(253, 224, 145, 0.24)';
+  const strokeColor = 'rgba(226, 232, 240, 0.16)';
+  const innerColor = 'rgba(203, 213, 225, 0.12)';
+  const dotColor = 'rgba(241, 245, 249, 0.24)';
 
   return (
     <View pointerEvents="none" accessible={false} style={StyleSheet.absoluteFill}>
