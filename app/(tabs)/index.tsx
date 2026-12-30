@@ -348,7 +348,7 @@ export default function Home() {
             <View style={styles.savingsCard}>
               <Image
                 source={require('../../assets/tabungan-card-bg.jpg')}
-                resizeMode="stretch"
+                resizeMode="cover"
                 accessible={false}
                 style={{ position: 'absolute', top: 0, left: 0, width: '100%', height: '100%' }}
               />
@@ -838,7 +838,7 @@ const styles = StyleSheet.create({
   },
   savingsCard: {
     width: '100%',
-    aspectRatio: 1.58,
+    height: 142,
     borderRadius: 22,
     overflow: 'hidden',
     backgroundColor: '#0A3B7A',
