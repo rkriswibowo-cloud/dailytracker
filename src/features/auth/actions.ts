@@ -4,6 +4,7 @@ import {
   signInWithEmailAndPassword, signOut,
 } from 'firebase/auth';
 import { auth } from '../../services/firebase-auth';
+import { clearLastActive, recordLastActive } from './idle-logout';
 
 function client() {
   if (!auth) throw new Error('Konfigurasi Firebase belum tersedia.');
@@ -12,10 +13,12 @@ function client() {
 
 export async function login(email: string, password: string) {
   await signInWithEmailAndPassword(client(), email, password);
+  await recordLastActive();
 }
 
 export async function register(email: string, password: string) {
   await createUserWithEmailAndPassword(client(), email, password);
+  await recordLastActive();
 }
 
 export async function sendVerification() {
@@ -41,6 +44,7 @@ export async function resetPassword(email: string) {
 }
 
 export async function logout() {
+  await clearLastActive();
   await signOut(client());
 }
 

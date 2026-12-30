@@ -9,6 +9,7 @@ import Settings from 'lucide-react-native/icons/settings';
 import { useState, type ComponentProps } from 'react';
 import { Platform, Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { IdleLogoutWatcher } from '../../src/features/auth/IdleLogoutWatcher';
 import { TransactionSheet } from '../../src/features/transactions/TransactionSheet';
 import { useFinanceStore } from '../../src/stores/finance';
 import { usePreferences } from '../../src/stores/preferences';
@@ -122,6 +123,7 @@ export default function TabsLayout() {
 
   return (
     <View style={styles.root}>
+      <IdleLogoutWatcher />
       <View style={styles.root} importantForAccessibility={sheetOpen ? 'no-hide-descendants' : 'auto'}>
         <Tabs
           tabBar={(props) => <FloatingPillTabBar {...props} />}
