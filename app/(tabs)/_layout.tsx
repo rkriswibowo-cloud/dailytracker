@@ -9,7 +9,6 @@ import Settings from 'lucide-react-native/icons/settings';
 import { useState, type ComponentProps } from 'react';
 import { Platform, Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { AppLockGate } from '../../src/features/auth/AppLockGate';
 import { TransactionSheet } from '../../src/features/transactions/TransactionSheet';
 import { useFinanceStore } from '../../src/stores/finance';
 import { usePreferences } from '../../src/stores/preferences';
@@ -122,23 +121,21 @@ export default function TabsLayout() {
   const sheetOpen = useFinanceStore((s) => s.sheetOpen);
 
   return (
-    <AppLockGate>
-      <View style={styles.root}>
-        <View style={styles.root} importantForAccessibility={sheetOpen ? 'no-hide-descendants' : 'auto'}>
-          <Tabs
-            tabBar={(props) => <FloatingPillTabBar {...props} />}
-            screenOptions={{ headerShown: false }}
-          >
-            <Tabs.Screen name="index" options={{ title: 'Home' }} />
-            <Tabs.Screen name="history" options={{ title: 'Riwayat' }} />
-            <Tabs.Screen name="add" options={{ title: 'Tambah' }} />
-            <Tabs.Screen name="statistics" options={{ title: 'Statistik' }} />
-            <Tabs.Screen name="settings" options={{ title: 'Pengaturan' }} />
-          </Tabs>
-        </View>
-        <TransactionSheet />
+    <View style={styles.root}>
+      <View style={styles.root} importantForAccessibility={sheetOpen ? 'no-hide-descendants' : 'auto'}>
+        <Tabs
+          tabBar={(props) => <FloatingPillTabBar {...props} />}
+          screenOptions={{ headerShown: false }}
+        >
+          <Tabs.Screen name="index" options={{ title: 'Home' }} />
+          <Tabs.Screen name="history" options={{ title: 'Riwayat' }} />
+          <Tabs.Screen name="add" options={{ title: 'Tambah' }} />
+          <Tabs.Screen name="statistics" options={{ title: 'Statistik' }} />
+          <Tabs.Screen name="settings" options={{ title: 'Pengaturan' }} />
+        </Tabs>
       </View>
-    </AppLockGate>
+      <TransactionSheet />
+    </View>
   );
 }
 
