@@ -8,7 +8,7 @@ const config: ExpoConfig = {
   scheme: 'dailyspend',
   version: '0.1.0',
   runtimeVersion: { policy: 'appVersion' },
-  platforms: ['android'],
+  platforms: ['android', 'ios'],
   userInterfaceStyle: 'automatic',
   icon: './assets/icon.png',
   updates: {
@@ -16,6 +16,13 @@ const config: ExpoConfig = {
     enabled: true,
     checkAutomatically: 'ON_LOAD',
     fallbackToCacheTimeout: 3000,
+  },
+  ios: {
+    bundleIdentifier: 'com.ronykriswibowo.dailyspend',
+    supportsTablet: false,
+    infoPlist: {
+      ITSAppUsesNonExemptEncryption: false,
+    },
   },
   android: {
     package: 'com.ronykriswibowo.dailyspend',

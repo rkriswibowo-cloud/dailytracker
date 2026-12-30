@@ -1,3 +1,4 @@
+import { BlurView } from 'expo-blur';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router, Tabs } from 'expo-router';
 import ChartPie from 'lucide-react-native/icons/chart-pie';
@@ -22,11 +23,11 @@ function FloatingPillTabBar({ state, descriptors }: BottomTabBarProps) {
   const dark = usePreferences((s) => s.theme === 'dark');
   const [fabPressed, setFabPressed] = useState(false);
 
-  const bottomOffset = Platform.OS === 'android' ? Math.max(bottom, 22) : Math.max(bottom, 16);
-  const pillBg = dark ? '#1E293B' : '#EAECEF';
-  const ringBg = dark ? colors.white : colors.background;
+  const bottomOffset = Platform.OS === 'android' ? Math.max(bottom, 22) : Math.max(bottom, 14);
+  const pillBg = dark ? 'rgba(28, 28, 30, 0.78)' : 'rgba(255, 255, 255, 0.80)';
+  const ringBg = dark ? 'rgba(255,255,255,0.85)' : colors.background;
   const activeCircleBg = dark ? colors.primary : colors.ink;
-  const inactiveColor = dark ? '#94A3B8' : '#1E293B';
+  const inactiveColor = dark ? '#A1A1AA' : '#1E293B';
 
   return (
     <View pointerEvents="box-none" style={[styles.wrap, { bottom: bottomOffset }]}>
@@ -34,11 +35,18 @@ function FloatingPillTabBar({ state, descriptors }: BottomTabBarProps) {
         style={[
           styles.pill,
           {
-            backgroundColor: pillBg,
-            borderColor: dark ? '#334155' : 'rgba(255,255,255,0.85)',
+            backgroundColor: Platform.OS === 'ios' ? 'transparent' : pillBg,
+            borderColor: dark ? 'rgba(255,255,255,0.14)' : 'rgba(255,255,255,0.9)',
           },
         ]}
       >
+        <View pointerEvents="none" style={styles.pillBlurClip}>
+          <BlurView
+            intensity={dark ? 55 : 65}
+            tint={dark ? 'dark' : 'light'}
+            style={[StyleSheet.absoluteFill, { backgroundColor: pillBg }]}
+          />
+        </View>
         {state.routes.map((route, index) => {
           const { options } = descriptors[route.key];
           const label = options.title ?? route.name;
@@ -150,7 +158,7 @@ const styles = StyleSheet.create({
     width: '100%',
     maxWidth: 370,
     borderRadius: 34,
-    borderWidth: 1,
+    borderWidth: StyleSheet.hairlineWidth,
     paddingHorizontal: 8,
     paddingVertical: 6,
     elevation: 10,
@@ -159,6 +167,15 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.14,
     shadowRadius: 16,
     overflow: 'visible',
+  },
+  pillBlurClip: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    borderRadius: 34,
+    overflow: 'hidden',
   },
   circleBtn: {
     width: 46,
