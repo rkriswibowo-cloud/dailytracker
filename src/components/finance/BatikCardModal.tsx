@@ -5,6 +5,7 @@ import { Image, Modal, Pressable, StyleSheet, View } from 'react-native';
 import { colors, font, radius, spacing } from '../../theme/tokens';
 import { formatIDR } from '../../utils/money';
 import { Button, Copy } from '../ui/ui';
+import { BankLogo } from './BankLogo';
 
 export type BankBreakdownItem = {
   id: string;
@@ -125,7 +126,7 @@ export function BatikCardModal({
                 {bankBreakdown.map((bank) => (
                   <View key={bank.id} style={styles.bankRow}>
                     <View style={styles.bankNameRow}>
-                      <View style={[styles.bankDot, { backgroundColor: bank.color }]} />
+                      <BankLogo name={bank.name} color={bank.color} width={38} height={22} />
                       <Copy style={[styles.bankName, { color: inkText }]} numberOfLines={1}>
                         {bank.name}
                       </Copy>

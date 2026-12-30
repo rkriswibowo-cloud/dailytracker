@@ -11,6 +11,7 @@ import X from 'lucide-react-native/icons/x';
 import { useMemo, useState } from 'react';
 import { Image, Pressable, ScrollView, StatusBar, StyleSheet, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { BankLogo } from '../src/components/finance/BankLogo';
 import { AppAlert } from '../src/components/ui/AppAlert';
 import { notify } from '../src/components/ui/AppToast';
 import { Button, Copy } from '../src/components/ui/ui';
@@ -344,7 +345,7 @@ export default function SavingsScreen() {
                   ]}
                 >
                   <View style={styles.bankCardTop}>
-                    <View style={[styles.dot, { backgroundColor: bank.color }]} />
+                    <BankLogo name={bank.name} color={bank.color} width={38} height={22} />
                     <Copy style={[styles.bankName, { color: inkText }]} numberOfLines={1}>
                       {bank.name}
                     </Copy>
@@ -404,7 +405,7 @@ export default function SavingsScreen() {
                       },
                     ]}
                   >
-                    <View style={[styles.dot, { backgroundColor: selected ? colors.mint : bank.color }]} />
+                    <BankLogo name={bank.name} color={bank.color} width={30} height={18} />
                     <Copy style={[styles.chipText, { color: selected ? colors.white : inkText }]}>
                       {bank.name}
                     </Copy>
@@ -494,7 +495,7 @@ export default function SavingsScreen() {
                     key={entry.id}
                     style={[styles.entryRow, { borderColor: cardBorder }]}
                   >
-                    <View style={[styles.entryDot, { backgroundColor: bank?.color ?? '#64748B' }]} />
+                    <BankLogo name={bank?.name ?? ''} color={bank?.color ?? '#64748B'} width={36} height={22} />
                     <View style={{ flex: 1, gap: 2 }}>
                       <Copy style={[styles.entryBank, { color: inkText }]}>
                         {bank?.name ?? 'Bank terhapus'}
