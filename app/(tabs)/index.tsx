@@ -160,10 +160,14 @@ export default function Home() {
             source={require('../../assets/hero-clouds-bg.jpg')}
             resizeMode="cover"
             accessible={false}
-            style={[
-              StyleSheet.absoluteFill,
-              { opacity: isOverDailyLimit ? 0.22 : 0.96 },
-            ]}
+            style={{
+              position: 'absolute',
+              top: 0,
+              left: 0,
+              width: '100%',
+              height: '100%',
+              opacity: isOverDailyLimit ? 0.22 : 0.96,
+            }}
           />
           <LinearGradient
             pointerEvents="none"
@@ -174,7 +178,7 @@ export default function Home() {
             }
             start={{ x: 0, y: 0 }}
             end={{ x: 0, y: 1 }}
-            style={StyleSheet.absoluteFill}
+            style={{ position: 'absolute', top: 0, left: 0, width: '100%', height: '100%' }}
           />
           <View style={[styles.heroInner, { paddingTop: top + 12 }]}>
           <View style={styles.topBar}>
@@ -344,16 +348,16 @@ export default function Home() {
             <View style={styles.savingsCard}>
               <Image
                 source={require('../../assets/tabungan-card-bg.jpg')}
-                resizeMode="cover"
+                resizeMode="stretch"
                 accessible={false}
-                style={StyleSheet.absoluteFill}
+                style={{ position: 'absolute', top: 0, left: 0, width: '100%', height: '100%' }}
               />
               <LinearGradient
                 pointerEvents="none"
-                colors={['rgba(3, 19, 48, 0.30)', 'rgba(3, 19, 48, 0.08)', 'rgba(3, 19, 48, 0.54)']}
+                colors={['rgba(3, 19, 48, 0.28)', 'rgba(3, 19, 48, 0.08)', 'rgba(3, 19, 48, 0.54)']}
                 start={{ x: 0, y: 0 }}
                 end={{ x: 0, y: 1 }}
-                style={StyleSheet.absoluteFill}
+                style={{ position: 'absolute', top: 0, left: 0, width: '100%', height: '100%' }}
               />
               <View style={styles.savingsCardInner}>
                 <View style={styles.savingsTopRow}>

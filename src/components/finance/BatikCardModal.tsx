@@ -64,14 +64,14 @@ export function BatikCardModal({
           <View style={styles.card}>
             <Image
               source={require('../../../assets/tabungan-card-bg.jpg')}
-              style={StyleSheet.absoluteFill}
-              resizeMode="cover"
+              style={styles.cardBg}
+              resizeMode="stretch"
             />
             <LinearGradient
-              colors={['rgba(3, 19, 48, 0.30)', 'rgba(3, 19, 48, 0.12)', 'rgba(3, 19, 48, 0.62)']}
+              colors={['rgba(3, 19, 48, 0.28)', 'rgba(3, 19, 48, 0.08)', 'rgba(3, 19, 48, 0.56)']}
               start={{ x: 0, y: 0 }}
               end={{ x: 0, y: 1 }}
-              style={StyleSheet.absoluteFill}
+              style={styles.cardBg}
             />
 
             <View style={styles.cardInner}>
@@ -104,7 +104,7 @@ export function BatikCardModal({
                   {ownerName}
                 </Copy>
               </View>
-              <View style={{ marginRight: spacing.md }}>
+              <View style={{ marginRight: spacing.lg, alignItems: 'flex-end' }}>
                 <Copy style={styles.metaLabel}>PERIODE</Copy>
                 <Copy style={styles.ownerText}>{activeMonth}</Copy>
               </View>
@@ -185,6 +185,13 @@ const styles = StyleSheet.create({
     shadowOffset: { width: 0, height: 6 },
     shadowOpacity: 0.3,
     shadowRadius: 12,
+  },
+  cardBg: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    width: '100%',
+    height: '100%',
   },
   cardInner: {
     flex: 1,

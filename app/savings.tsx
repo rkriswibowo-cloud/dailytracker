@@ -219,16 +219,16 @@ export default function SavingsScreen() {
         <View style={styles.hero}>
           <Image
             source={require('../assets/tabungan-card-bg.jpg')}
-            resizeMode="cover"
+            resizeMode="stretch"
             accessible={false}
-            style={StyleSheet.absoluteFill}
+            style={styles.heroBg}
           />
           <LinearGradient
             pointerEvents="none"
-            colors={['rgba(3, 19, 48, 0.30)', 'rgba(3, 19, 48, 0.08)', 'rgba(3, 19, 48, 0.56)']}
+            colors={['rgba(3, 19, 48, 0.28)', 'rgba(3, 19, 48, 0.08)', 'rgba(3, 19, 48, 0.56)']}
             start={{ x: 0, y: 0 }}
             end={{ x: 0, y: 1 }}
-            style={StyleSheet.absoluteFill}
+            style={styles.heroBg}
           />
           <View style={styles.heroInner}>
             <View style={styles.heroTop}>
@@ -573,6 +573,13 @@ const styles = StyleSheet.create({
     backgroundColor: '#0A3B7A',
     borderWidth: 1,
     borderColor: 'rgba(253, 230, 138, 0.35)',
+  },
+  heroBg: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    width: '100%',
+    height: '100%',
   },
   heroInner: {
     flex: 1,
