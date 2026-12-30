@@ -343,14 +343,14 @@ export default function Home() {
           >
             <View style={styles.savingsCard}>
               <Image
-                source={require('../../assets/tabungan-banner-bg.jpg')}
+                source={require('../../assets/tabungan-card-bg.jpg')}
                 resizeMode="cover"
                 accessible={false}
                 style={StyleSheet.absoluteFill}
               />
               <LinearGradient
                 pointerEvents="none"
-                colors={['rgba(3, 19, 48, 0.36)', 'rgba(3, 19, 48, 0.16)', 'rgba(3, 19, 48, 0.56)']}
+                colors={['rgba(3, 19, 48, 0.30)', 'rgba(3, 19, 48, 0.08)', 'rgba(3, 19, 48, 0.54)']}
                 start={{ x: 0, y: 0 }}
                 end={{ x: 0, y: 1 }}
                 style={StyleSheet.absoluteFill}
@@ -359,7 +359,7 @@ export default function Home() {
                 <View style={styles.savingsTopRow}>
                   <View style={styles.savingsBrandRow}>
                     <View style={styles.savingsIconWrap}>
-                      <Landmark size={18} color="#FDE68A" />
+                      <Landmark size={16} color="#FDE68A" />
                     </View>
                     <Copy style={styles.savingsLabel}>TABUNGAN ABADI</Copy>
                   </View>
@@ -368,7 +368,9 @@ export default function Home() {
                   </View>
                 </View>
 
-                <Copy style={styles.savingsAmount}>{formatIDR(savingsTotal)}</Copy>
+                <View style={styles.savingsMidRight}>
+                  <Copy style={styles.savingsAmount}>{formatIDR(savingsTotal)}</Copy>
+                </View>
 
                 <View style={styles.savingsBottomRow}>
                   <View style={styles.savingsMonthPill}>
@@ -832,6 +834,7 @@ const styles = StyleSheet.create({
   },
   savingsCard: {
     width: '100%',
+    aspectRatio: 1.58,
     borderRadius: 22,
     overflow: 'hidden',
     backgroundColor: '#0A3B7A',
@@ -839,9 +842,14 @@ const styles = StyleSheet.create({
     borderColor: 'rgba(253, 230, 138, 0.35)',
   },
   savingsCardInner: {
+    flex: 1,
+    justifyContent: 'space-between',
     paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.md + 4,
-    gap: 10,
+    paddingVertical: spacing.md + 2,
+  },
+  savingsMidRight: {
+    alignItems: 'flex-end',
+    justifyContent: 'center',
   },
   savingsTopRow: {
     flexDirection: 'row',

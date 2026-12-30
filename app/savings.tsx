@@ -218,14 +218,14 @@ export default function SavingsScreen() {
       >
         <View style={styles.hero}>
           <Image
-            source={require('../assets/tabungan-banner-bg.jpg')}
+            source={require('../assets/tabungan-card-bg.jpg')}
             resizeMode="cover"
             accessible={false}
             style={StyleSheet.absoluteFill}
           />
           <LinearGradient
             pointerEvents="none"
-            colors={['rgba(3, 19, 48, 0.36)', 'rgba(3, 19, 48, 0.16)', 'rgba(3, 19, 48, 0.62)']}
+            colors={['rgba(3, 19, 48, 0.30)', 'rgba(3, 19, 48, 0.08)', 'rgba(3, 19, 48, 0.56)']}
             start={{ x: 0, y: 0 }}
             end={{ x: 0, y: 1 }}
             style={StyleSheet.absoluteFill}
@@ -235,11 +235,15 @@ export default function SavingsScreen() {
               <Landmark size={18} color="#FDE68A" />
               <Copy style={styles.heroLabel}>Total Tabungan Terkumpul</Copy>
             </View>
-            <Copy style={styles.heroAmount}>{formatIDR(totalSavings)}</Copy>
-            <View style={styles.heroDivider} />
-            <View style={styles.heroRow}>
-              <Copy style={styles.heroSubLabel}>{formatMonthLabel(selectedMonth)}</Copy>
-              <Copy style={styles.heroSubVal}>+{formatIDR(monthTotal)}</Copy>
+            <View style={{ alignItems: 'flex-end' }}>
+              <Copy style={styles.heroAmount}>{formatIDR(totalSavings)}</Copy>
+            </View>
+            <View>
+              <View style={styles.heroDivider} />
+              <View style={styles.heroRow}>
+                <Copy style={styles.heroSubLabel}>{formatMonthLabel(selectedMonth)}</Copy>
+                <Copy style={styles.heroSubVal}>+{formatIDR(monthTotal)}</Copy>
+              </View>
             </View>
           </View>
         </View>
@@ -562,6 +566,8 @@ const styles = StyleSheet.create({
   pageTitle: { fontFamily: font.bold, fontSize: 20 },
   scroll: { padding: spacing.lg, gap: spacing.md },
   hero: {
+    width: '100%',
+    aspectRatio: 1.58,
     borderRadius: 22,
     overflow: 'hidden',
     backgroundColor: '#0A3B7A',
@@ -569,8 +575,9 @@ const styles = StyleSheet.create({
     borderColor: 'rgba(253, 230, 138, 0.35)',
   },
   heroInner: {
+    flex: 1,
+    justifyContent: 'space-between',
     padding: spacing.lg,
-    gap: spacing.xs,
   },
   heroTop: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   heroLabel: { color: '#FDE68A', fontFamily: font.semibold, fontSize: 13 },
