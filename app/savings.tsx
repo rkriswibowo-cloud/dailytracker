@@ -6,6 +6,7 @@ import ChevronLeft from 'lucide-react-native/icons/chevron-left';
 import ChevronRight from 'lucide-react-native/icons/chevron-right';
 import Landmark from 'lucide-react-native/icons/landmark';
 import Plus from 'lucide-react-native/icons/plus';
+import Target from 'lucide-react-native/icons/target';
 import Trash2 from 'lucide-react-native/icons/trash-2';
 import X from 'lucide-react-native/icons/x';
 import { useMemo, useState } from 'react';
@@ -36,6 +37,8 @@ function formatMonthLabel(monthKey: string): string {
 export default function SavingsScreen() {
   const insets = useSafeAreaInsets();
   const dark = usePreferences((s) => s.theme === 'dark');
+  const savingsTarget = usePreferences((s) => s.savingsTarget);
+  const setSavingsTarget = usePreferences((s) => s.setSavingsTarget);
   const {
     savingsBanks,
     savingsEntries,
@@ -51,6 +54,9 @@ export default function SavingsScreen() {
   const [amountText, setAmountText] = useState('');
   const [note, setNote] = useState('');
   const [filterMode, setFilterMode] = useState<'month' | 'all'>('month');
+
+  const [editingTarget, setEditingTarget] = useState(false);
+  const [targetInput, setTargetInput] = useState('');
 
   const [addingBank, setAddingBank] = useState(false);
   const [newBankName, setNewBankName] = useState('');
@@ -87,6 +93,16 @@ export default function SavingsScreen() {
     [savingsEntries, selectedMonth],
   );
 
+  const targetProgress = useMemo(() => {
+    if (!savingsTarget || savingsTarget <= 0) return null;
+    const rawPct = (totalSavings / savingsTarget) * 100;
+    const progressPct = Math.min(100, Math.round(rawPct));
+    const remainingPct = Math.max(0, 100 - progressPct);
+    const remainingAmount = Math.max(0, savingsTarget - totalSavings);
+    const reached = totalSavings >= savingsTarget;
+    return { progressPct, remainingPct, remainingAmount, reached };
+  }, [savingsTarget, totalSavings]);
+
   const totalsByBank = useMemo(() => {
     const map = new Map<string, number>();
     for (const entry of savingsEntries) {
@@ -99,6 +115,39 @@ export default function SavingsScreen() {
     () => (filterMode === 'all' ? savingsEntries : savingsEntries.filter((e) => e.month_key === selectedMonth)),
     [savingsEntries, filterMode, selectedMonth],
   );
+
+  async function handleSaveTarget() {
+    const parsed = parsePositiveIDR(targetInput);
+    if (!parsed) {
+      setError('Masukkan target tabungan dalam rupiah yang valid (lebih dari 0).');
+      return;
+    }
+    setBusy(true);
+    setError('');
+    try {
+      await setSavingsTarget(parsed);
+      setEditingTarget(false);
+      setTargetInput('');
+      await Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+      notify('success', 'Target disimpan', `Target tabungan diatur ke ${formatIDR(parsed)}.`);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleClearTarget() {
+    setBusy(true);
+    setError('');
+    try {
+      await setSavingsTarget(null);
+      setEditingTarget(false);
+      setTargetInput('');
+      await Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+      notify('info', 'Target dihapus', 'Target tabungan sudah dikosongkan.');
+    } finally {
+      setBusy(false);
+    }
+  }
 
   async function handleAddBank() {
     const trimmed = newBankName.trim();
@@ -247,6 +296,120 @@ export default function SavingsScreen() {
               </View>
             </View>
           </View>
+        </View>
+
+        {/* Target Tabungan */}
+        <View style={[styles.card, { backgroundColor: cardBg, borderColor: cardBorder }]}>
+          <View style={styles.cardHeader}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+              <Target size={17} color={dark ? '#60A5FA' : colors.primary} />
+              <Copy style={[styles.cardTitle, { color: inkText }]}>Target Tabungan</Copy>
+            </View>
+            <View style={styles.headerActions}>
+              {savingsTarget !== null && !editingTarget && (
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={() => void handleClearTarget()}
+                  style={styles.inlineBtn}
+                >
+                  <Trash2 size={14} color={colors.dangerInk} />
+                  <Copy style={[styles.inlineBtnText, { color: colors.dangerInk }]}>Hapus</Copy>
+                </Pressable>
+              )}
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => {
+                  setEditingTarget((v) => {
+                    const next = !v;
+                    setTargetInput(next && savingsTarget ? String(savingsTarget) : '');
+                    return next;
+                  });
+                }}
+                style={styles.inlineBtn}
+              >
+                <Copy style={[styles.inlineBtnText, { color: dark ? '#60A5FA' : colors.primary }]}>
+                  {editingTarget ? 'Batal' : savingsTarget ? 'Ubah' : 'Atur Target'}
+                </Copy>
+              </Pressable>
+            </View>
+          </View>
+
+          {editingTarget && (
+            <View style={styles.newBankRow}>
+              <TextInput
+                accessibilityLabel="Nominal target tabungan"
+                keyboardType="number-pad"
+                placeholder="Contoh: 10000000"
+                placeholderTextColor={mutedText}
+                value={targetInput}
+                onChangeText={setTargetInput}
+                editable={!busy}
+                style={[styles.input, inputDark, { flex: 1 }]}
+              />
+              <Pressable
+                accessibilityRole="button"
+                disabled={busy}
+                onPress={() => void handleSaveTarget()}
+                style={styles.saveBankBtn}
+              >
+                <Copy style={{ color: colors.white, fontFamily: font.bold }}>Simpan</Copy>
+              </Pressable>
+            </View>
+          )}
+
+          {targetProgress && savingsTarget !== null ? (
+            <View style={styles.targetBox}>
+              <View style={styles.targetRow}>
+                <Copy style={{ fontSize: 13, color: mutedText }}>
+                  Terkumpul {formatIDR(totalSavings)}
+                </Copy>
+                <Copy style={{ fontSize: 13, fontFamily: font.bold, color: inkText }}>
+                  Target {formatIDR(savingsTarget)}
+                </Copy>
+              </View>
+
+              <View style={[styles.progressTrack, { backgroundColor: dark ? '#0F172A' : '#E2E8F0' }]}>
+                <View
+                  style={[
+                    styles.progressFill,
+                    {
+                      width: `${targetProgress.progressPct}%`,
+                      backgroundColor: targetProgress.reached ? '#10B981' : colors.primary,
+                    },
+                  ]}
+                />
+              </View>
+
+              <View style={styles.targetRow}>
+                <Copy
+                  style={{
+                    fontSize: 13,
+                    fontFamily: font.bold,
+                    color: targetProgress.reached ? '#10B981' : dark ? '#60A5FA' : colors.primary,
+                  }}
+                >
+                  {targetProgress.progressPct}% tercapai
+                </Copy>
+                <Copy
+                  style={{
+                    fontSize: 13,
+                    fontFamily: font.semibold,
+                    color: targetProgress.reached ? '#10B981' : colors.dangerInk,
+                  }}
+                >
+                  {targetProgress.reached
+                    ? 'Target tercapai! 🎉'
+                    : `Kurang ${targetProgress.remainingPct}% (${formatIDR(targetProgress.remainingAmount)})`}
+                </Copy>
+              </View>
+            </View>
+          ) : (
+            !editingTarget && (
+              <Copy style={{ color: mutedText, fontSize: 13 }}>
+                Belum ada target tabungan. Ketuk &quot;Atur Target&quot; untuk menentukan nominal yang ingin dicapai.
+              </Copy>
+            )
+          )}
         </View>
 
         {/* Bank Penyimpanan */}
@@ -613,6 +776,16 @@ const styles = StyleSheet.create({
   headerActions: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   inlineBtn: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingVertical: 4 },
   inlineBtnText: { fontFamily: font.semibold, fontSize: 13 },
+  targetBox: { gap: spacing.xs },
+  targetRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing.sm,
+    flexWrap: 'wrap',
+  },
+  progressTrack: { height: 10, borderRadius: 5, overflow: 'hidden' },
+  progressFill: { height: '100%', borderRadius: 5 },
   newBankRow: { flexDirection: 'row', gap: spacing.sm, alignItems: 'center' },
   saveBankBtn: {
     minHeight: 46,

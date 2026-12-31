@@ -44,6 +44,7 @@ export default function Home() {
     openEditSheet,
   } = useFinanceStore();
   const dark = usePreferences((s) => s.theme === 'dark');
+  const savingsTarget = usePreferences((s) => s.savingsTarget);
   const { top } = useSafeAreaInsets();
   const [period, setPeriod] = useState<PeriodKind>('daily');
   const [notifyOpen, setNotifyOpen] = useState(false);
@@ -59,6 +60,13 @@ export default function Home() {
     () => savingsEntries.filter((e) => e.month_key === currentMonth).reduce((sum, e) => sum + e.amount, 0),
     [savingsEntries, currentMonth],
   );
+  const savingsTargetLabel = useMemo(() => {
+    if (!savingsTarget || savingsTarget <= 0) return null;
+    const progressPct = Math.min(100, (savingsTotal / savingsTarget) * 100);
+    const remainingPct = Math.max(0, 100 - progressPct);
+    if (savingsTotal >= savingsTarget) return 'Target tercapai';
+    return `Kurang ${Math.round(remainingPct)}%`;
+  }, [savingsTarget, savingsTotal]);
   const savingsBankBreakdown = useMemo(() => {
     const totalsByBank = new Map<string, number>();
     for (const entry of savingsEntries) {
@@ -378,8 +386,9 @@ export default function Home() {
 
                 <View style={styles.savingsBottomRow}>
                   <View style={styles.savingsMonthPill}>
-                    <Copy style={styles.savingsMonthText}>
+                    <Copy style={styles.savingsMonthText} numberOfLines={1}>
                       Bulan ini +{formatIDR(savingsThisMonth)}
+                      {savingsTargetLabel ? ` · ${savingsTargetLabel}` : ''}
                     </Copy>
                   </View>
                   <View style={styles.savingsArrowWrap}>
