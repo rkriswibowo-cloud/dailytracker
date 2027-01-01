@@ -364,6 +364,32 @@ export async function upsertBudget(
   return saved;
 }
 
+export async function softDeleteBudget(userId: string, id: string): Promise<void> {
+  const db = await getUserDatabase(userId);
+  const now = new Date().toISOString();
+
+  await db.withTransactionAsync(async () => {
+    const existing = await db.getFirstAsync<BudgetRecord>(
+      `SELECT * FROM budgets WHERE id = ? AND user_id = ? AND deleted_at IS NULL`,
+      [id, userId],
+    );
+    if (!existing) return;
+
+    const nextVersion = existing.version + 1;
+    await db.runAsync(
+      `UPDATE budgets
+       SET deleted_at = ?, updated_at = ?, version = ?, sync_state = 'pending'
+       WHERE id = ? AND user_id = ?`,
+      [now, now, nextVersion, id, userId],
+    );
+    await db.runAsync(
+      `INSERT INTO outbox (operation_id, user_id, entity, entity_id, action, payload, base_version)
+       VALUES (?, ?, 'budgets', ?, 'delete', ?, ?)`,
+      [randomUUID(), userId, id, JSON.stringify({ id, deleted_at: now }), existing.version],
+    );
+  });
+}
+
 export async function listAlertKeys(userId: string): Promise<string[]> {
   const db = await getUserDatabase(userId);
   const rows = await db.getAllAsync<{ alert_key: string }>(

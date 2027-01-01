@@ -25,6 +25,7 @@ import { authenticateBiometric, useBiometrics } from '../../src/features/auth/bi
 import { useSession } from '../../src/features/auth/session';
 import { monthRange, periodDateRange } from '../../src/features/budgets/budget-calc';
 import { toggleDailyReminder } from '../../src/services/notifications';
+import type { BudgetRecord } from '../../src/db/repositories';
 import { useFinanceStore } from '../../src/stores/finance';
 import { usePreferences } from '../../src/stores/preferences';
 import { colors, font, radius, spacing } from '../../src/theme/tokens';
@@ -93,6 +94,7 @@ export default function Settings() {
   const {
     budgets,
     saveBudget,
+    removeBudget,
     pendingCount,
     lastSyncAt,
     syncing,
@@ -128,6 +130,8 @@ export default function Settings() {
   const biometricStatus = useBiometrics();
   const [savingLock, setSavingLock] = useState(false);
   const [savingBudget, setSavingBudget] = useState(false);
+  const [pendingDeleteBudget, setPendingDeleteBudget] = useState<BudgetRecord | null>(null);
+  const [deletingBudget, setDeletingBudget] = useState(false);
   const [updateBusy, setUpdateBusy] = useState(false);
   const [updateStatus, setUpdateStatus] = useState<UpdateStatus>('idle');
   const [updateMessage, setUpdateMessage] = useState('');
@@ -267,6 +271,28 @@ export default function Settings() {
       notify('error', 'Gagal menyimpan', failure instanceof Error ? failure.message : 'Coba lagi.');
     } finally {
       setSavingBudget(false);
+    }
+  }
+
+  function formatBudgetLabel(b: BudgetRecord): string {
+    if (b.period === 'daily_default') return `Default (${b.period_start})`;
+    if (b.period === 'daily') return `Override (${b.period_start})`;
+    if (b.period === 'weekly') return `Mingguan (${b.period_start})`;
+    return `Bulanan (${b.period_start.slice(0, 7)})`;
+  }
+
+  async function handleConfirmDeleteBudget() {
+    if (!pendingDeleteBudget || deletingBudget) return;
+    setDeletingBudget(true);
+    try {
+      const label = formatBudgetLabel(pendingDeleteBudget);
+      await removeBudget(pendingDeleteBudget.id);
+      setPendingDeleteBudget(null);
+      notify('success', 'Batas dihapus', `${label} telah dihapus.`);
+    } catch (failure) {
+      notify('error', 'Gagal menghapus batas', failure instanceof Error ? failure.message : 'Coba lagi.');
+    } finally {
+      setDeletingBudget(false);
     }
   }
 
@@ -606,16 +632,21 @@ export default function Settings() {
                 <Copy style={[styles.sectionHeading, { color: inkText }]}>Daftar batas aktif</Copy>
                 {budgets.map((b) => (
                   <View key={b.id} style={[styles.budgetItem, dark && { borderBottomColor: '#334155' }]}>
-                    <Copy style={{ color: mutedText, fontSize: 13 }}>
-                      {b.period === 'daily_default'
-                        ? `Default (${b.period_start})`
-                        : b.period === 'daily'
-                          ? `Override (${b.period_start})`
-                          : b.period === 'weekly'
-                            ? `Mingguan (${b.period_start})`
-                            : `Bulanan (${b.period_start.slice(0, 7)})`}
+                    <Copy style={{ color: mutedText, fontSize: 13, flex: 1 }}>
+                      {formatBudgetLabel(b)}
                     </Copy>
-                    <Copy style={[styles.budgetAmount, { color: inkText }]}>{formatIDR(b.amount)}</Copy>
+                    <View style={styles.budgetRight}>
+                      <Copy style={[styles.budgetAmount, { color: inkText }]}>{formatIDR(b.amount)}</Copy>
+                      <Pressable
+                        accessibilityRole="button"
+                        accessibilityLabel={`Hapus batas ${formatBudgetLabel(b)}`}
+                        disabled={deletingBudget || savingBudget}
+                        onPress={() => setPendingDeleteBudget(b)}
+                        style={styles.budgetDeleteBtn}
+                      >
+                        <Trash2 size={16} color={colors.dangerInk} />
+                      </Pressable>
+                    </View>
                   </View>
                 ))}
               </>
@@ -780,6 +811,20 @@ export default function Settings() {
         confirmLabel="Hapus permanen"
         onConfirm={() => void confirmDeleteAccount()}
         onCancel={() => setDeleteOpen(false)}
+      />
+
+      <AppAlert
+        visible={Boolean(pendingDeleteBudget)}
+        title="Hapus batas pengeluaran?"
+        message={
+          pendingDeleteBudget
+            ? `Aturan ${formatBudgetLabel(pendingDeleteBudget)} sebesar ${formatIDR(pendingDeleteBudget.amount)} akan dihapus.`
+            : ''
+        }
+        confirmLabel="Hapus"
+        busy={deletingBudget}
+        onConfirm={() => void handleConfirmDeleteBudget()}
+        onCancel={() => setPendingDeleteBudget(null)}
       />
     </SafeAreaView>
   );
@@ -952,11 +997,14 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
+    gap: spacing.sm,
     paddingVertical: spacing.xs,
     borderBottomWidth: StyleSheet.hairlineWidth,
     borderBottomColor: '#E2E8F0',
   },
+  budgetRight: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
   budgetAmount: { fontFamily: font.bold, fontSize: 14 },
+  budgetDeleteBtn: { padding: 6, borderRadius: 8 },
   pinnedFooter: {
     paddingHorizontal: spacing.xl,
     paddingTop: spacing.md,

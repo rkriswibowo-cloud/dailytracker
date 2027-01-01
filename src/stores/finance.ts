@@ -25,6 +25,7 @@ import {
   recordConflict,
   resolveConflictChoice,
   saveSyncCursor,
+  softDeleteBudget,
   softDeleteCategory,
   softDeleteExpense,
   softDeleteSavingsBank,
@@ -70,6 +71,7 @@ type FinanceState = {
   addSavingsEntry: (input: { bankId: string; monthKey: string; amount: number; note?: string | null }) => Promise<SavingsEntryRecord>;
   removeSavingsEntry: (id: string) => Promise<void>;
   saveBudget: (input: { period: BudgetPeriod; periodStart: string; amount: number }) => Promise<void>;
+  removeBudget: (id: string) => Promise<void>;
   checkDailyAlert: (targetDate?: string) => Promise<void>;
   syncNow: (idToken: string) => Promise<void>;
   updateProfile: (displayName: string, idToken?: string) => Promise<void>;
@@ -249,6 +251,21 @@ export const useFinanceStore = create<FinanceState>((set, get) => ({
       return { budgets: [saved, ...rest], pendingCount };
     });
     if (input.period === 'daily' || input.period === 'daily_default') {
+      await get().checkDailyAlert(localDateInJakarta());
+    }
+  },
+
+  async removeBudget(id) {
+    const { userId } = get();
+    if (!userId) throw new Error('Sesi belum siap.');
+    const removed = get().budgets.find((b) => b.id === id);
+    await softDeleteBudget(userId, id);
+    const pendingCount = await countPendingOutbox(userId);
+    set((state) => ({
+      budgets: state.budgets.filter((b) => b.id !== id),
+      pendingCount,
+    }));
+    if (removed && (removed.period === 'daily' || removed.period === 'daily_default')) {
       await get().checkDailyAlert(localDateInJakarta());
     }
   },
